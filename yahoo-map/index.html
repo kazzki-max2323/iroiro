@@ -49,6 +49,11 @@
   .tools a.gsearch { flex: 1; display: flex; align-items: center; justify-content: center; border-radius: 8px;
     border: 1px solid var(--line); background: var(--field); color: var(--fg); font-weight: 700; text-decoration: none; font-size: 16px; }
   .saved a.g { flex: none; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font-size: .8rem; font-weight: 700; }
+  .here-btn { font: inherit; font-size: 16px; padding: 12px 16px; border-radius: 8px; cursor: pointer;
+    border: 1px dashed var(--accent); background: var(--field); color: var(--fg); font-weight: 700; }
+  .here-btn:disabled { opacity: .6; cursor: default; }
+  .here-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .here-status.error { color: var(--accent); }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .clear { font: inherit; font-size: .85rem; background: none; border: none; color: var(--muted);
     text-decoration: underline; cursor: pointer; padding: 4px; }
@@ -100,6 +105,8 @@
       <a id="search" class="search" href="#" target="_blank" rel="noopener">ヤフー</a>
       <a id="gsearch" class="gsearch" href="#" target="_blank" rel="noopener">Google</a>
     </div>
+    <button type="button" class="here-btn" id="here">📍 今いる所の住所を入れる</button>
+    <p class="hint here-status" id="hereStatus" role="status" hidden></p>
   </div>
   <div class="field">
     <div class="head">
@@ -458,6 +465,75 @@
       focusEnd();
       update();
     });
+  });
+
+  // 今いる所の住所：GPSの位置を Yahoo!リバースジオコーダAPI で住所にする
+  var YAHOO_APPID = 'dmVyPTIwMjUwNyZpZD1ucURnN0NKYWFFJmhhc2g9Tmpaa1pqbG1NREZsTURobE1Ea3lZZw';
+  var hereBtn = document.getElementById('here');
+  var hereStatus = document.getElementById('hereStatus');
+
+  function showHere(text, isError) {
+    hereStatus.textContent = text;
+    hereStatus.hidden = !text;
+    hereStatus.classList.toggle('error', !!isError);
+  }
+
+  // JSONP で呼ぶ（ブラウザから直接よべるように）
+  function reverseGeocode(lat, lon) {
+    return new Promise(function (resolve, reject) {
+      var name = 'yahooRev' + Date.now();
+      var script = document.createElement('script');
+      var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, 10000);
+      function done() {
+        clearTimeout(timer);
+        delete window[name];
+        script.remove();
+      }
+      window[name] = function (data) { done(); resolve(data); };
+      script.onerror = function () { done(); reject(new Error('network')); };
+      script.src = 'https://map.yahooapis.jp/geoapi/V1/reverseGeoCoder?output=json' +
+        '&lat=' + lat + '&lon=' + lon + '&appid=' + encodeURIComponent(YAHOO_APPID) + '&callback=' + name;
+      document.head.appendChild(script);
+    });
+  }
+
+  // 全角の数字を半角にし、数字のあとの「－」などはハイフンにそろえる
+  function normalizeAddress(s) {
+    return s.replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+      .replace(/[－−‐―ー]/g, function (c, i, str) { return /\d/.test(str[i - 1] || '') ? '-' : c; })
+      .replace(/\s+/g, '');
+  }
+
+  hereBtn.addEventListener('click', function () {
+    if (!navigator.geolocation) { showHere('このスマホでは位置情報が使えません。', true); return; }
+    hereBtn.disabled = true;
+    showHere('位置を調べています…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var acc = Math.round(pos.coords.accuracy);
+      showHere('住所を探しています…');
+      reverseGeocode(pos.coords.latitude, pos.coords.longitude).then(function (data) {
+        var f = data && data.Feature && data.Feature[0];
+        var address = f && f.Property && f.Property.Address;
+        if (!address) throw new Error('empty');
+        address = normalizeAddress(address);
+        var base = PREFIX.trim();
+        // はじめの住所と同じ所なら、そのあとに1マス空けて続ける
+        input.value = base && address.indexOf(base) === 0 ? PREFIX + address.slice(base.length) : address;
+        towns.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+        input.setAttribute('inputmode', 'numeric');
+        input.blur();
+        focusEnd();
+        update();
+        showHere('GPSの誤差 約' + acc + 'm。番地がずれていたら直してください。');
+      }).catch(function () {
+        showHere('住所が見つかりませんでした。電波の良い所でもう一度試してください。', true);
+      }).then(function () { hereBtn.disabled = false; });
+    }, function (err) {
+      hereBtn.disabled = false;
+      showHere(err.code === 1
+        ? '位置情報が許可されていません。スマホの設定で、このアプリの位置情報を「許可」にしてください。'
+        : '位置がわかりませんでした。屋外など空が見える所でもう一度試してください。', true);
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   });
 
   // 数字キーボードの「.-」キーは1回で「.」、2回で「-」になるので、
