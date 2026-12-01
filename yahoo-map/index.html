@@ -54,6 +54,7 @@
   .here-btn:disabled { opacity: .6; cursor: default; }
   .here-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .here-status.error { color: var(--accent); }
+  .here-status a { color: inherit; margin-left: 6px; }
   .head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .clear { font: inherit; font-size: .85rem; background: none; border: none; color: var(--muted);
     text-decoration: underline; cursor: pointer; padding: 4px; }
@@ -478,22 +479,42 @@
     hereStatus.classList.toggle('error', !!isError);
   }
 
-  // JSONP で呼ぶ（ブラウザから直接よべるように）
-  function reverseGeocode(lat, lon) {
+  function apiUrl(lat, lon) {
+    return 'https://map.yahooapis.jp/geoapi/V1/reverseGeoCoder?output=json' +
+      '&lat=' + lat + '&lon=' + lon + '&appid=' + encodeURIComponent(YAHOO_APPID);
+  }
+
+  // JSONP で呼ぶ（fetch がブラウザに止められたとき用）
+  function reverseGeocodeJsonp(lat, lon) {
     return new Promise(function (resolve, reject) {
       var name = 'yahooRev' + Date.now();
       var script = document.createElement('script');
-      var timer = setTimeout(function () { done(); reject(new Error('timeout')); }, 10000);
+      var timer = setTimeout(function () { done(); reject(new Error('応答なし')); }, 10000);
       function done() {
         clearTimeout(timer);
         delete window[name];
         script.remove();
       }
       window[name] = function (data) { done(); resolve(data); };
-      script.onerror = function () { done(); reject(new Error('network')); };
-      script.src = 'https://map.yahooapis.jp/geoapi/V1/reverseGeoCoder?output=json' +
-        '&lat=' + lat + '&lon=' + lon + '&appid=' + encodeURIComponent(YAHOO_APPID) + '&callback=' + name;
+      script.onerror = function () { done(); reject(new Error('読みこみ失敗')); };
+      script.src = apiUrl(lat, lon) + '&callback=' + name;
       document.head.appendChild(script);
+    });
+  }
+
+  // まず普通に fetch で呼び、だめなら JSONP。Yahoo!のエラーの中身は理由として返す
+  function reverseGeocode(lat, lon) {
+    return fetch(apiUrl(lat, lon)).then(function (res) {
+      return res.text().then(function (text) {
+        var data;
+        try { data = JSON.parse(text); } catch (e) {
+          throw new Error('HTTP ' + res.status + ' ' + text.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 80));
+        }
+        if (data && data.Error) throw new Error(data.Error.Message || JSON.stringify(data.Error));
+        return data;
+      });
+    }, function () {
+      return reverseGeocodeJsonp(lat, lon);
     });
   }
 
@@ -511,10 +532,11 @@
     navigator.geolocation.getCurrentPosition(function (pos) {
       var acc = Math.round(pos.coords.accuracy);
       showHere('住所を探しています…');
-      reverseGeocode(pos.coords.latitude, pos.coords.longitude).then(function (data) {
+      var lat = pos.coords.latitude, lon = pos.coords.longitude;
+      reverseGeocode(lat, lon).then(function (data) {
         var f = data && data.Feature && data.Feature[0];
         var address = f && f.Property && f.Property.Address;
-        if (!address) throw new Error('empty');
+        if (!address) throw new Error('住所なし');
         address = normalizeAddress(address);
         var base = PREFIX.trim();
         // はじめの住所と同じ所なら、そのあとに1マス空けて続ける
@@ -525,8 +547,15 @@
         focusEnd();
         update();
         showHere('GPSの誤差 約' + acc + 'm。番地がずれていたら直してください。');
-      }).catch(function () {
-        showHere('住所が見つかりませんでした。電波の良い所でもう一度試してください。', true);
+      }).catch(function (err) {
+        showHere('住所が見つかりませんでした（' + err.message + '）。', true);
+        // 原因を調べられるよう、Yahoo!の返事をそのまま開けるリンクをつける
+        var raw = document.createElement('a');
+        raw.href = apiUrl(lat, lon);
+        raw.target = '_blank';
+        raw.rel = 'noopener';
+        raw.textContent = 'Yahoo!の返事を見る';
+        hereStatus.appendChild(raw);
       }).then(function () { hereBtn.disabled = false; });
     }, function (err) {
       hereBtn.disabled = false;
