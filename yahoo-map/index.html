@@ -460,7 +460,18 @@
     });
   });
 
-  input.addEventListener('input', update);
+  // 数字キーボードの「.-」キーは1回で「.」、2回で「-」になるので、
+  // 住所に使わない「.」「,」などは入った時点で「-」に置きかえる（1回のタップでハイフンにする）
+  input.addEventListener('input', function () {
+    var v = input.value;
+    var fixed = v.replace(/[.,．，、。]/g, '-');
+    if (fixed !== v) {
+      var pos = input.selectionStart;
+      input.value = fixed;
+      input.setSelectionRange(pos, pos);
+    }
+    update();
+  });
   input.value = PREFIX;
   update();
   renderHistory();
