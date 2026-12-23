@@ -23,6 +23,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crossh
 .foe .bar i+i{background:var(--teal)}
 .gauge{height:9px;width:46%;background:var(--ink);border:2px solid var(--ink);border-radius:3px;overflow:hidden}
 .gauge i{display:block;height:100%;background:#ffe08a;transform-origin:left}
+.gauge.focus i{background:#8fe0ff}
 .gauge.broken i{background:#ff8f6b}
 .foe .gauge{justify-self:end}.foe .gauge i{transform-origin:right}
 .info{display:flex;align-items:center;gap:10px;color:var(--paper);font-weight:700;text-shadow:0 1px 3px #2b1230cc}
@@ -73,7 +74,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 <canvas id="cv" aria-label="格闘ゲームの画面"></canvas>
 
 <div class="hud" id="hud" hidden>
-  <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div><div class="gauge" id="q0"><i id="s0"></i></div>
+  <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div><div class="gauge" id="q0"><i id="s0"></i></div><div class="gauge focus" id="fq" hidden><i id="fg"></i></div>
     <div class="info"><span>剣士</span><span class="wins" id="w0"></span><span class="ammo" id="a0"></span></div></div>
   <div id="time">60</div>
   <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div><div class="gauge" id="q1"><i id="s1"></i></div>
@@ -103,6 +104,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>左ボタン</kbd></dt><dd>刀で近接攻撃</dd>
     <dt><kbd>右ボタン</kbd></dt><dd>手裏剣。自動で狙う</dd>
     <dt><kbd>R1 / RB</kbd></dt><dd>押している間ガード</dd>
+    <dt><kbd>L1 / LB</kbd></dt><dd>押している間スローモーション</dd>
   </dl>
   <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
   <fieldset><legend>青鬼の強さ</legend>
@@ -160,6 +162,19 @@ const LEVELS = [
 let mode = 'title', modeT = 0, paused = false, level = LEVELS[1];
 let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], stop = 0, shake = 0, clock = 0;
 let fighters = [];
+// スローモーション。on=発動中, k=効き具合(0〜1), gauge=残量, empty=使い切って回復待ち
+const slow = { on: false, k: 0, gauge: 100, empty: false };
+const SLOW = { world: .3, self: .6, drain: 100 / 3, refill: 100 / 9 };
+const pace = to => 1 - (1 - to) * slow.k;
+function updateSlow(dt) {
+  if (slow.gauge >= 25) slow.empty = false;
+  const on = mode === 'fight' && stick.slow && !slow.empty && slow.gauge > 0;
+  if (on !== slow.on && mode === 'fight') on ? tone('sine', 420, 110, .35, .22) : tone('sine', 130, 380, .25, .14);
+  slow.on = on;
+  slow.gauge = clamp(slow.gauge + (on ? -SLOW.drain : mode === 'fight' ? SLOW.refill : 0) * dt, 0, 100);
+  if (slow.gauge <= 0) slow.empty = true;
+  slow.k += ((on ? 1 : 0) - slow.k) * Math.min(1, dt * 14);
+}
 const mouse = { x: W, y: G - 70 };
 
 function fighter(id, x, face) {
@@ -438,6 +453,7 @@ function newRound() {
   }
   held.l = held.r = held.guard = held.mid = false;
   blocks = STAGES[round % STAGES.length](); shots = []; bits = []; timer = ROUND_TIME; stop = 0;
+  Object.assign(slow, { on: false, k: 0, gauge: 100, empty: false });
   setMode('intro'); call(P.wins === 1 && E.wins === 1 ? '最終戦' : `第${round + 1}戦`); sfx.drum();
 }
 function startMatch() {
@@ -474,12 +490,14 @@ function setPause(on) {
   paused = on; $('pause').hidden = !on; $('call').hidden = on; held.l = held.r = held.guard = held.mid = false;
   if (on) $('resume').focus(); else document.activeElement?.blur();
 }
-function update(dt) {
-  clock += dt; modeT += dt; shake = Math.max(0, shake - dt * 45);
+function update(real) {
+  updateSlow(real);
+  const dt = real * pace(SLOW.world), self = real * pace(SLOW.self);   // 周りと剣士で時間の進み方が違う
+  clock += dt; modeT += real; shake = Math.max(0, shake - dt * 45);
   for (const b of blocks) b.shake = Math.max(0, b.shake - dt);
   bits = bits.filter(b => { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 9; return b.t < b.life; });
   if (mode === 'title' || mode === 'over') return;
-  if (stop > 0) { stop -= dt; return; }
+  if (stop > 0) { stop -= real; return; }
   if (mode === 'intro' && modeT > 1.1) { setMode('fight'); call('はじめ！'); sfx.drum(); }
   if (mode === 'fight') {
     if (modeT > .7 && $('call').textContent) call('');
@@ -488,8 +506,8 @@ function update(dt) {
     think(E, P, dt);
     if ((timer -= dt) <= 0) { timer = 0; endRound(); }
   }
-  const s = mode === 'ko' && modeT < .7 ? dt * .35 : dt;   // 決着はスローに
-  step(P, E, s); step(E, P, s); separate(s); moveShots(s);
+  const ko = mode === 'ko' && modeT < .7 ? .35 : 1, s = dt * ko;   // 決着はスローに
+  step(P, E, self * ko); step(E, P, s); separate(s); moveShots(s);
   if (mode === 'ko' && modeT > 2.1) afterRound();
 }
 
@@ -535,7 +553,7 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
   if (type === 'mousedown' && !paused) press('jump');
 });
 // コントローラー。左手は移動だけ、ジャンプと攻撃はすべて右手側
-const stick = { l: false, r: false, guard: false };
+const stick = { l: false, r: false, guard: false, slow: false };
 const pads = { on: false, index: -1, prev: null };
 const PAD_ACT = { 0: 'jump', 2: 'melee', 1: 'shoot', 3: 'shoot', 7: 'shoot' };
 function padHelp(on) { $('padHelp').hidden = !on; $('mouseHelp').hidden = on; }
@@ -550,7 +568,7 @@ function pollPad() {
   const down = g => g.buttons.map(b => b.pressed || b.value > .4);
   const g = list.find(p => down(p).some(Boolean)) ?? list.find(p => p.index === pads.index) ?? list[0];
   if (!g) {
-    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.guard = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
+    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.guard = stick.slow = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
     return;
   }
   const now = down(g), x = g.axes[0] || 0;
@@ -559,7 +577,7 @@ function pollPad() {
   // つながった瞬間に押されていたボタンは操作に数えない
   if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
-  stick.l = now.L; stick.r = now.R; stick.guard = !!now[5];
+  stick.l = now.L; stick.r = now.R; stick.guard = !!now[5]; stick.slow = !!now[4];
   if (playing() && hit(9)) setPause(!paused);
   else if (playing() && !paused) {
     for (const k in PAD_ACT) if (hit(k)) {
@@ -823,7 +841,9 @@ function star(x, y, r, rot, col) {
 const petals = Array.from({ length: calm ? 0 : 26 }, () => ({ x: rnd(-200, W + 200), y: rnd(-50, G), v: rnd(26, 60), p: rnd(0, 7) }));
 
 function draw(dt) {
-  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); toWorld(ctx);
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
+  if (slow.k > .01) { ctx.globalAlpha = slow.k * .5; ctx.fillStyle = '#1c2a6b'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
+  toWorld(ctx);
   if (shake > 0 && !calm) ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
   for (const b of blocks) if (b.type !== 'spike') drawBlock(b);
   const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
@@ -850,6 +870,7 @@ function hud() {
     put('s' + i, 'w', (f.gp / 100).toFixed(2), wide); put('q' + i, 'b', f.broken > 0 || f.gp < 25, (el, v) => el.classList.toggle('broken', v));
     put('w' + i, 'n', f.wins, (el, v) => el.innerHTML = dots(v, 2)); put('a' + i, 'n', f.ammo, (el, v) => el.innerHTML = dots(v, MAX_AMMO));
   });
+  put('fq', 'h', !pads.on, (el, v) => el.hidden = v); put('fg', 'w', (slow.gauge / 100).toFixed(2), wide); put('fq', 'b', slow.empty, (el, v) => el.classList.toggle('broken', v));
   put('time', 't', Math.ceil(timer), (el, v) => el.textContent = v);
 }
 
@@ -860,7 +881,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   pollPad();
   if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
-  draw(paused ? 0 : dt); hud(); requestAnimationFrame(frame);
+  draw(paused ? 0 : dt * pace(SLOW.world)); hud(); requestAnimationFrame(frame);
 }
 addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
 </script>
