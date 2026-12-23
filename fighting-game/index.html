@@ -102,8 +102,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>後ろ</kbd></dt><dd>相手と反対に入れるとガード</dd>
   </dl>
   <dl id="padHelp" hidden>
-    <dt><kbd>左スティック</kbd></dt><dd>左右に移動</dd>
-    <dt><kbd>下ボタン</kbd></dt><dd>ジャンプ</dd>
+    <dt><kbd>左スティック</kbd></dt><dd>移動。上でジャンプ（斜めで前後）</dd>
     <dt><kbd>左ボタン</kbd></dt><dd>刀で近接攻撃</dd>
     <dt><kbd>右ボタン</kbd></dt><dd>手裏剣。自動で狙う</dd>
     <dt><kbd>上ボタン</kbd></dt><dd>投げ。近くならガードごと崩す</dd>
@@ -142,7 +141,9 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // ---- 定数 ----
 const W = 1280, H = 720, G = 600;           // ワールドの大きさと地面の高さ
 const WALL_L = 40, WALL_R = W - 40;
-const GRAV = 2400, SPEED = 340, JUMP = 990;
+const GRAV = 2400, SPEED = 340;
+// ジャンプ：4Fのしゃがみこみのあと、垂直・前・後ろのどれかへ跳ぶ。滞空約38Fで、空中では曲がれない
+const JUMP = { pre: 4 / 60, vy: 1295, vx: 400, grav: 4110 };
 const HW = 22, FH = 116;                    // キャラの半幅と身長
 const MAX_AMMO = 3, RELOAD = 1.3, ROUND_TIME = 60;
 const SWING = { hitFrom: .07, hitTo: .17, end: .3, reach: 98 };
@@ -200,7 +201,7 @@ function fighter(id, x, face) {
     stun: 0, inv: 0, chain: 0, chainT: 0, run: 0, wall: 0, flash: 0, lean: 0,
     guard: false, brace: false, drive: DRIVE.max, burn: false, gwait: 0, block: 0, broken: 0,
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
-    imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0,
+    imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
     ctl: { l: false, r: false, jump: 0, melee: 0, shoot: 0, throw: 0, impact: 0, ang: null, guard: false, parry: false },
     ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, held: false, imp: false, back: 0 } };
 }
@@ -294,7 +295,7 @@ function exposed(f) {
   if (f.recover || f.atk >= SWING.hitTo || f.imp >= IMPACT.off || f.grab >= GRAB.to) return 2;
   return f.atk || f.imp || f.grab || f.cast ? 1 : 0;
 }
-function clearMoves(f) { f.atk = f.cast = f.grab = f.imp = f.armor = f.parry = f.recover = 0; }
+function clearMoves(f) { f.leap = false; f.pre = f.atk = f.cast = f.grab = f.imp = f.armor = f.parry = f.recover = 0; }
 // ガード成功。普段は体力が減らず、バーンアウト中だけ削られる
 function blocked(f, dmg, dir, kind, x, y) {
   const foe = other(f), impact = kind === 'impact';
@@ -365,30 +366,28 @@ function step(f, foe, dt) {
 
   if (f.held) return;                        // つかまれている間は相手が動かす
   if (f.hold) { holding(f, foe, dt, live); return; }
-  const free = live && f.stun <= 0 && !f.grab && !f.imp && !f.parry && !f.recover;
+  const free = live && f.stun <= 0 && !f.grab && !f.imp && !f.parry && !f.recover && !f.pre;
   let want = free ? (c.r ? 1 : 0) - (c.l ? 1 : 0) : 0;
   if (free && !f.atk && !f.cast && Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
   if (f.atk && f.ground) want *= .45;
-  if (f.brace || f.grab || f.imp || f.parry || f.recover) want = 0;
-  if (f.stun <= 0 || f.ground) f.vx += (want * SPEED - f.vx) * Math.min(1, dt * (f.stun > 0 ? 5 : f.ground ? 16 : 9));
+  if (f.brace || f.grab || f.imp || f.parry || f.recover || f.pre) want = 0;
+  if (f.leap) { /* 跳んだあとは軌道を変えられない */ }
+  else if (f.stun <= 0 || f.ground) f.vx += (want * SPEED - f.vx) * Math.min(1, dt * (f.stun > 0 ? 5 : f.ground ? 16 : 9));
 
   if (free) {
-    if (c.jump > 0 && f.coyote > 0) {
-      f.vy = -JUMP; f.coyote = c.jump = 0; f.ground = false; sfx.jump();
-      burst(f.x, f.y, 5, '#e9c9c0', 160, 7);
-    }
-    if (f.ground && !f.atk && !f.cast && !f.burn) {
+    if (c.jump > 0 && f.coyote > 0 && !f.leap && !f.atk && !f.cast) { f.pre = .001; f.preDir = 0; c.jump = f.coyote = 0; }
+    if (f.ground && !f.pre && !f.atk && !f.cast && !f.burn) {
       if (c.impact > 0 && f.drive >= IMPACT.cost) {
         f.imp = .001; f.armor = IMPACT.armor; f.struck = new Set(); c.impact = c.throw = c.melee = c.shoot = 0; spend(f, IMPACT.cost);
         tone('sawtooth', 90, 240, .4, .12); noise(300, .4, .5);
       } else if (c.parry && f.drive > DRIVE.parry) { f.parry = .001; f.parryOk = false; spend(f, DRIVE.parry); tone('sine', 700, 1100, .1, .08); }
     }
-    if (f.imp || f.parry) c.throw = 0;
+    if (f.imp || f.parry || f.pre) c.throw = 0;
     if (c.throw > 0 && f.ground && !f.atk && !f.cast) {
       f.grab = .001; c.throw = c.melee = c.shoot = 0; noise(1200, .12, .3);
       if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
     }
-    if (f.grab || f.imp || f.parry) { /* この間はほかの攻撃を出せない */ }
+    if (f.grab || f.imp || f.parry || f.pre) { /* この間はほかの攻撃を出せない */ }
     else if (c.melee > 0 && (!f.atk || f.atk > .22)) {
       f.combo = f.comboT > 0 ? (f.combo + 1) % 3 : 0;
       f.atk = .001; f.comboT = .55; f.struck = new Set(); c.melee = 0; sfx.swing();
@@ -403,9 +402,16 @@ function step(f, foe, dt) {
       sfx.throw();
     }
   }
+  if (f.pre) {
+    if (c.l !== c.r) f.preDir = c.l ? -1 : 1;
+    if ((f.pre += dt) > JUMP.pre) {
+      f.pre = 0; f.leap = true; f.ground = false; f.vy = -JUMP.vy; f.vx = f.preDir * JUMP.vx; sfx.jump();
+      burst(f.x, f.y, 5, '#e9c9c0', 160, 7);
+    }
+  }
   // 攻撃やジャンプはガード中でも優先して出せる
   // guard=攻撃を受けたら防げる状態, brace=攻撃が迫っていて足を止めて構えている状態
-  f.guard = live && f.stun <= 0 && (c.guard || f.block > 0) && f.ground && !f.atk && !f.cast && !f.grab && !f.imp && !f.parry && !f.recover;
+  f.guard = live && f.stun <= 0 && (c.guard || f.block > 0) && f.ground && !f.atk && !f.cast && !f.grab && !f.imp && !f.parry && !f.recover && !f.pre;
   f.brace = f.guard && (f.block > 0 || threatened(f, foe));
   if (f.parry) {
     f.parry += dt; f.vx = 0; spend(f, DRIVE.parryHold * dt);
@@ -436,23 +442,25 @@ function step(f, foe, dt) {
   }
   f.wall = 0;
   moveX(f, f.vx * dt);
-  f.vy = Math.min(f.vy + GRAV * dt, 1300);
+  f.vy = Math.min(f.vy + (f.leap ? JUMP.grav : GRAV) * dt, 1300);
   const air = !f.ground, fall = f.vy;
   moveY(f, f.vy * dt);
+  if (f.ground) f.leap = false;
   if (air && f.ground && fall > 500) burst(f.x, f.y, 5, '#e9c9c0', 150, 7);
   f.run += Math.abs(f.vx) * dt * .036;
   f.lean += (clamp(f.vx / SPEED, -1, 1) * f.face * .16 - f.lean) * Math.min(1, dt * 12);
 
   for (const b of blocks) if (b.type === 'spike' && f.y > b.y + 8 && f.x + HW * .6 > b.x && f.x - HW * .6 < b.x + b.w) {
     if (damage(f, 9, 0, 'spike', f.x, f.y - 20)) {
+      f.leap = false;
       f.vy = -760; f.ground = false; f.inv = Math.max(f.inv, .8);
       f.vx = (f.x < b.x + b.w / 2 ? -1 : 1) * 330;
     }
   }
 }
-// ジャンプ中、やられ中、ガード直後の相手はつかめない（崩れた相手やスタン中の相手はつかめる）
+// ジャンプの踏み切り中とジャンプ中、やられ中、ガード直後の相手はつかめない（崩れた相手やスタン中の相手はつかめる）
 function canGrab(f, foe) {
-  return f.ground && foe.ground && !foe.held && !foe.hold && foe.inv <= 0 && foe.block <= 0 && (foe.stun <= 0 || foe.broken > 0)
+  return f.ground && foe.ground && !foe.pre && !foe.held && !foe.hold && foe.inv <= 0 && foe.block <= 0 && (foe.stun <= 0 || foe.broken > 0)
     && (foe.x - f.x) * f.face > 0 && Math.abs(foe.x - f.x) < GRAB.reach && Math.abs(foe.y - f.y) < 30;
 }
 function release(f, foe) { f.hold = 0; foe.held = false; foe.tilt = 0; f.ctl.throw = foe.ctl.throw = 0; }
@@ -648,6 +656,7 @@ function update(real) {
     P.ctl.l = held.l || stick.l; P.ctl.r = held.r || stick.r;
     P.ctl.guard = P.face > 0 ? P.ctl.l && !P.ctl.r : P.ctl.r && !P.ctl.l;   // 相手と反対に入れたらガード
     P.ctl.parry = stick.parry;
+    if (stick.up) P.ctl.jump = Math.max(P.ctl.jump, .02);     // 上に入れ続けると着地後もまた跳ぶ
     think(E, P, dt);
     if ((timer -= dt) <= 0) { timer = 0; endRound(); }
   }
@@ -695,10 +704,10 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
   e.preventDefault();
   if (type === 'mousedown' && !paused) press('jump');
 });
-// コントローラー。L1=インパクト, L2=パリィ, R1=スロー。ほかの攻撃とジャンプは右側の4ボタン
-const stick = { l: false, r: false, slow: false, parry: false };
+// コントローラー。L1=インパクト, L2=パリィ, R1=スロー。ジャンプは上入力、ほかの攻撃は右側のボタン
+const stick = { l: false, r: false, slow: false, parry: false, up: false };
 const pads = { on: false, index: -1, prev: null };
-const PAD_ACT = { 0: 'jump', 2: 'melee', 1: 'shoot', 3: 'throw', 4: 'impact' };
+const PAD_ACT = { 2: 'melee', 1: 'shoot', 3: 'throw', 4: 'impact' };
 function padHelp(on) { $('padHelp').hidden = !on; $('mouseHelp').hidden = on; }
 function rumble(heavy) {
   if (!pads.on) return;
@@ -711,16 +720,16 @@ function pollPad() {
   const down = g => g.buttons.map(b => b.pressed || b.value > .4);
   const g = list.find(p => down(p).some(Boolean)) ?? list.find(p => p.index === pads.index) ?? list[0];
   if (!g) {
-    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.slow = stick.parry = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
+    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.slow = stick.parry = stick.up = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
     return;
   }
   const now = down(g), x = g.axes[0] || 0;
   now.L = x < -.35 || !!now[14]; now.R = x > .35 || !!now[15];
-  now.U = (g.axes[1] || 0) < -.6 || !!now[12]; now.D = (g.axes[1] || 0) > .6 || !!now[13];
+  now.U = (g.axes[1] || 0) < -.5 || !!now[12]; now.D = (g.axes[1] || 0) > .6 || !!now[13];
   // つながった瞬間に押されていたボタンは操作に数えない
   if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
-  stick.l = now.L; stick.r = now.R; stick.parry = !!now[6]; 
+  stick.l = now.L; stick.r = now.R; stick.parry = !!now[6]; stick.up = now.U; 
   if (playing() && hit(9)) setPause(!paused);
   else if (playing() && !paused) {
     if (hit(5) && mode === 'fight') stick.slow = !stick.slow && !slow.empty;
@@ -916,6 +925,7 @@ function drawFighter(f) {
   if (f.grab) { const q = f.grab < .2 ? 1 : .55; off = [44 * q, sh + 12]; hand[0] = 34 * q; hand[1] = sh + 22; ang = -1.2; A = [26, 0]; B = [-20, 0]; }
   if (f.hold) { const q = clamp((f.hold - GRAB.tech) / (GRAB.toss - GRAB.tech), 0, 1) * 1.6; off = [Math.cos(q) * 42, sh + 10 - Math.sin(q) * 44]; hand[0] = Math.cos(q) * 36 + 6; hand[1] = sh + 16 - Math.sin(q) * 44; ang = -1.2 - q * .5; A = [20, 0]; B = [-20, 0]; }
   if (f.imp) { const q = clamp((f.imp - IMPACT.hit + .06) / .08, 0, 1); ang = -2.7 + q * 3; hand[0] = -8 + q * 48; hand[1] = sh - 8 + q * 22; off = [-24 + q * 10, sh + 14]; A = [16 + q * 20, 0]; B = [-26, 0]; }
+  if (f.pre) { g.translate(0, 6); g.scale(1.06, .9); }
   if (f.brace || f.parry) { ang = -1.5 - f.block; hand[0] = 27 - f.block * 40; hand[1] = sh + 32; off = [25, sh + 24]; A = [20, 0]; B = [-20, 0]; }
   if (f.cast) { const a = Math.atan2(Math.sin(f.castAng), Math.cos(f.castAng) * f.face); off = [Math.cos(a) * 42, sh + 6 + Math.sin(a) * 42]; }
   else if (f.atk) off = [-22, sh + 22];
