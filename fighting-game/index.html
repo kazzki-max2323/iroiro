@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>夕焼け決闘</title>
-<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。風のハヤテか、手足の伸びるカゲロウを操作して、CPUの青鬼と2本先取で勝負する。ゲームコントローラー向けで、弱中強のパンチとキック、コマンド入力の必殺技、超必殺技、ダッシュ、投げ、ガード、受け流しがある。2D fighting game, versus CPU.">
+<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。風のハヤテか、手足の伸びるカゲロウを操作して、CPUの青鬼やカゲロウと2本先取で勝負する。ゲームコントローラー向けで、弱中強のパンチとキック、コマンド入力の必殺技、超必殺技、ダッシュ、投げ、ガード、受け流しがある。2D fighting game, versus CPU.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -76,7 +76,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 @media(max-width:520px){#time{font-size:26px;width:56px}.info{font-size:14px;gap:6px}.hud{gap:8px}}
 @media(prefers-reduced-motion:reduce){#call.pop span{animation:none}}
 .cmd:not([hidden]){display:block}.cmd>div{display:flex;align-items:center;gap:8px;break-inside:avoid;margin:0 0 5px}.cmd dt{flex:none}@media(min-width:900px){.cmd dd{white-space:nowrap}}
-fieldset label small{font-weight:400;font-size:12px;line-height:1.2}#who{grid-template-columns:1fr 1fr}#who label{padding:5px 4px;align-content:center}.opts{display:grid}@media(min-width:900px){.opts{grid-template-columns:1fr 1fr;gap:18px}.opts fieldset label{min-height:52px}}fieldset.pick label:has(:checked){outline:3px solid var(--red);outline-offset:2px}
+fieldset label small{font-weight:400;font-size:12px;line-height:1.2}fieldset.duo{grid-template-columns:1fr 1fr}fieldset.duo label{padding:5px 4px;align-content:center}.opts{display:grid}@media(min-width:900px){.opts{grid-template-columns:1fr 1fr 1fr;gap:18px}.opts fieldset label{min-height:52px}}fieldset.pick label:has(:checked){outline:3px solid var(--red);outline-offset:2px}
 @media(min-width:900px) and (max-height:590px){.panel{padding-top:8px;padding-bottom:8px}.panel>div{padding:12px 24px}h1,h2{font-size:28px;margin:0 0 2px}.panel p{margin-bottom:8px}.panel fieldset{margin-bottom:10px}.opts fieldset label{min-height:44px}.go{min-height:46px}}
 </style>
 </head>
@@ -88,7 +88,7 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}#who{grid-te
     <div class="info"><span id="n0">ハヤテ</span><span class="wins" id="w0"></span></div></div>
   <div id="time">60</div>
   <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div><div class="line"><span>気力</span><div class="gauge drive" id="q1"><i id="s1"></i></div></div><div class="line"><span>超必殺</span><div class="gauge super" id="u1"><i id="v1"></i></div></div>
-    <div class="info"><span>青鬼</span><span class="wins" id="w1"></span></div></div>
+    <div class="info"><span id="n1">青鬼</span><span class="wins" id="w1"></span></div></div>
 </div>
 <div id="call" aria-live="polite"></div>
 
@@ -100,7 +100,7 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}#who{grid-te
 
 <div class="panel" id="title"><div>
   <h1>夕焼け決闘</h1>
-  <p>好きなキャラで青鬼に挑む。2本先取で勝ち。</p>
+  <p>2本先取で勝ち。コントローラーは上下で項目、左右で選ぶ。</p>
   <dl id="mouseHelp">
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
     <dt><kbd>ホイール上</kbd></dt><dd>ジャンプ（サイドボタンも可）</dd>
@@ -136,9 +136,11 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}#who{grid-te
     <div><dt><kbd>↓↘→↓↘→＋K</kbd></dt><dd>疾風怒濤（3）</dd></div>
   </dl>
   <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
-  <div class="opts"><fieldset id="who"><legend>使うキャラ</legend>
+  <div class="opts"><fieldset class="duo"><legend>使うキャラ</legend>
     <label><input type="radio" name="who" value="0" id="who0" checked>ハヤテ<small>風と素手の万能型</small></label><label><input type="radio" name="who" value="2" id="who2">カゲロウ<small>伸びる手足と蒼い炎</small></label></fieldset>
-  <fieldset><legend>青鬼の強さ</legend>
+  <fieldset class="duo"><legend>対戦相手</legend>
+    <label><input type="radio" name="foe" value="1" id="foe1" checked>青鬼<small>金棒で攻め込む</small></label><label><input type="radio" name="foe" value="2" id="foe2">カゲロウ<small>遠くから焼く</small></label></fieldset>
+  <fieldset><legend>相手の強さ</legend>
     <label><input type="radio" name="lv" id="lv0" value="0">よわい</label>
     <label><input type="radio" name="lv" id="lv1" value="1" checked>ふつう</label>
     <label><input type="radio" name="lv" id="lv2" value="2">つよい</label>
@@ -361,7 +363,8 @@ Object.assign(YK, { DEN: {}, jump: { pre: 4 / 60, vy: 745, vx: 239, grav: 1314 }
 const HK = { STAND, STAND_K, CROUCH, CROUCH_K, AIR, AIR_K, SPECIAL, DEN, SUPER, jump: JUMP, walk: [SPEED, SPEED * .75], dash: DASH, gap: 58 };
 const KITS = [HK, HK, YK], kit = f => KITS[f.ch], NAMES = ['ハヤテ', '青鬼', 'カゲロウ'];
 const nameOf = (f, m) => typeof m.name === 'string' ? m.name : m.name[f.ch] ?? m.name[0];
-const TINT = ['#a6f5cf', '#ffc04a', '#8fd4ff'];             // 技名や残像の色 [ハヤテ, 青鬼, カゲロウ]
+const TINT = ['#a6f5cf', '#ffc04a', '#8fd4ff', '#ff9dc0'];  // 技名や残像の色 [ハヤテ, 青鬼, カゲロウ, 同キャラ戦の敵カゲロウ]
+const hue = f => f.ch === 2 && f === E && P.ch === 2 ? 3 : f.ch;
 const DUCK = 80;                                             // しゃがんだときの身長
 const tall = f => f.crouch ? DUCK : FH;
 const IMPACT_LOCK = 34 / 60;
@@ -401,7 +404,7 @@ function fighter(id, x, face) {
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
     sa: 0, cine: 0, blow: 0, tick: 0, scale: 1, imp: 0, armor: 0, absorbed: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
     ctl: { l: false, r: false, jump: 0, down: false, over: false, back: false, hold: false, kick: false, melee: 0, power: null, shoot: 0, sp: null, str: 0, od: 0, dash: 0, dashT: 0, noParry: false, rev: false, kara: 0, fast: 0, holdK: false, super: 0, su: 'wind', throw: 0, impact: 0, guard: false, parry: false },
-    ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false, woke: false } };
+    ai: { t: 0, press: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false, woke: false } };
 }
 const [P, E] = fighters = [fighter(0, 430, 1), fighter(1, W - 430, -1)];
 
@@ -511,7 +514,7 @@ function blocked(f, dmg, dir, kind, x, y, lock, part) {
   if (kind === 'melee' && !move.ticks) foe.vx = -dir * 260;
   stop = (impact ? STOP.impact : part || (kind === 'melee' && move.ticks) ? STOP.tick : kind === 'melee' ? STOP.melee[foe.power] : STOP.shot) / 60;
   burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang(); if (f === P) rumble(impact);
-  if (impact) { blast = { x, y, face: dir, ch: foe.ch, t: 0, soft: true }; shake = 10; }
+  if (impact) { blast = { x, y, face: dir, ch: hue(foe), t: 0, soft: true }; shake = 10; }
   if (f.hp <= 0) { f.guard = f.brace = false; endRound(); return true; }
   const room = dir > 0 ? WALL_R - f.x : f.x - WALL_L;
   if (impact && f.burn && room < IMPACT.wall) {            // バーンアウト中に壁際でインパクトを受けるとスタン
@@ -552,10 +555,10 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   if (su && foe.move.sp === 'final' && kind === 'melee') { startCine(foe, f); return true; }
   if (f === P) dmg *= level.dmg;
   if (!su && f.armor > 0 && f.imp && f.imp < IMPACT.hit && !thrown && kind !== 'spike' && f.hp > dmg / 2) {   // アーマーで耐える
-    f.armor--; f.absorbed++; f.hp -= dmg / 2; burst(x, y, 12, GALE[f.ch][1], 460, 7); sfx.clang();
+    f.armor--; f.absorbed++; f.hp -= dmg / 2; burst(x, y, 12, GALE[hue(f)][1], 460, 7); sfx.clang();
     if (impact) {                                             // 剛風撃を剛風撃で受け止めた：そのまま打ち抜ける
       stop = STOP.impact / 60; slowmo(.6, (f.x + foe.x) / 2, f.y - 80); shake = 16; pop(f, '返し！', '#fff06a'); sfx.crash(); rumble(true);
-      blast = { x, y, face: f.face, ch: f.ch, t: 0, soft: true };
+      blast = { x, y, face: f.face, ch: hue(f), t: 0, soft: true };
     } else { stop = STOP.armor / 60; slowmo(.12, f.x, f.y - 80); }
     return true;
   }
@@ -590,7 +593,7 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   stop = (ko ? STOP.ko : crumple ? STOP.impact : tick ? STOP.tick : heavy ? STOP.launch : kind !== 'melee' ? STOP.shot : STOP.melee[foe.power]) / 60 + open * 3 / 60;
   shake = heavy || crumple ? 13 : 6;
   burst(x, y, heavy || crumple ? 20 : 11, crumple ? '#ff8fb0' : '#fff3c4', 480, 8); sfx.hit(); rumble(heavy || crumple);
-  if (impact) { slowmo(crumple ? .75 : .3, x, y); blast = { x, y, face: dir, ch: foe.ch, t: 0, soft: false }; shake = 20; sfx.crash(); tone('sine', 120, 32, .5, .5); }
+  if (impact) { slowmo(crumple ? .75 : .3, x, y); blast = { x, y, face: dir, ch: hue(foe), t: 0, soft: false }; shake = 20; sfx.crash(); tone('sine', 120, 32, .5, .5); }
   if (ko) endRound();
   return true;
 }
@@ -642,11 +645,11 @@ function begin(f, foe, m, power) {
   if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
 }
 // キャンセルした瞬間の光
-function flare(f) { burst(f.x + f.face * 14, f.y - 70, 10, '#fff', 420, 6); burst(f.x + f.face * 14, f.y - 70, 8, GALE[f.ch][1], 300, 8); tone('triangle', 900, 1500, .1, .07); }
+function flare(f) { burst(f.x + f.face * 14, f.y - 70, 10, '#fff', 420, 6); burst(f.x + f.face * 14, f.y - 70, 8, GALE[hue(f)][1], 300, 8); tone('triangle', 900, 1500, .1, .07); }
 function sprint(f, cost) {
   if (f.atk) flare(f);
   spend(f, cost); f.atk = f.parry = f.recover = f.dash = 0; f.sprint = SPRINT.time; f.ctl.dashT = 0; f.ctl.noParry = true;
-  noise(1500, .3, .4); tone('sine', 300, 900, .2, .1); burst(f.x, f.y - 10, 8, TINT[f.ch], 300, 6);
+  noise(1500, .3, .4); tone('sine', 300, 900, .2, .1); burst(f.x, f.y - 10, 8, TINT[hue(f)], 300, 6);
 }
 
 // ---- キャラの更新 ----
@@ -720,7 +723,7 @@ function step(f, foe, dt) {
       if (m.sp === 'spin' && f.ground) { f.y -= 34; f.ground = false; f.leap = true; f.vy = -520; f.vx = f.face * 300; }
       if (f.atk) flare(f);
       begin(f, foe, m, 2); f.vx += f.face * m.step; c.shoot = c.melee = c.od = 0; c.sp = null; if (od) spend(f, OD_COST);
-      if (m.sp !== 'shot' || od) pop(f, nameOf(f, m), od ? '#fff06a' : TINT[f.ch]);
+      if (m.sp !== 'shot' || od) pop(f, nameOf(f, m), od ? '#fff06a' : TINT[hue(f)]);
       noise(m.sound, .3, .45); tone('sine', 240, m.sp === 'rise' ? 900 : 480, .28, .12);
     } else if (c.melee > 0 && canSwing(f, c.power)) {
       const chained = f.atk > 0, boost = f.sprint > 0 ? SPRINT.bonus : 0, next = c.power ?? (f.comboT > 0 ? Math.min(2, f.power + 1) : 0);
@@ -791,7 +794,7 @@ function step(f, foe, dt) {
     }
     if (m.reach && f.atk > m.from && f.atk < m.to) swingHits(f, foe);
     if (m.again && f.atk > m.again / 60 && f.atk - dt <= m.again / 60) { f.struck = new Set(); noise(1500, .1, .3); }   // 2発目
-    if (m.sp === 'charge' && f.atk > m.from && f.atk - dt <= m.from) { f.den = true; burst(f.x, f.y - 60, 18, GALE[f.ch][1], 380, 7); tone('sine', 420, 1260, .3, .14); }
+    if (m.sp === 'charge' && f.atk > m.from && f.atk - dt <= m.from) { f.den = true; burst(f.x, f.y - 60, 18, GALE[hue(f)][1], 380, 7); tone('sine', 420, 1260, .3, .14); }
     if (m === SUPER.storm && c.hold && f.atk > 9 / 60 && f.atk < m.from) { f.move = SUPER.storm2; f.inv = Math.max(f.inv, 8 / 60); }
     if (m.sp === 'spin') { if (m.v) f.vx = f.face * (f.atk < m.to ? m.v : 240); if (f.atk < m.to) f.vy = m.od ? 330 : Math.min(f.vy, 260); }
     if (f.atk > f.move.end + (f.touched ? 0 : (m.whiff || 0) / 60) - (m.quick && f.touched && foe.stun > 0 ? m.quick / 60 : 0)) f.atk = 0;
@@ -846,11 +849,11 @@ function wield(f, foe, m, dt) {
   if (m.sp === 'float') { f.vx *= Math.max(0, 1 - dt * 8); f.vy = (G - FLOAT.high - f.y) * 7; if (f.atk > 30 / 60) { f.atk = f.vy = 0; f.float = FLOAT.time; } }
   if (m.sp === 'warp') {
     f.vx = f.vy = 0;
-    if (at(4 / 60)) { f.inv = Math.max(f.inv, 11 / 60); burst(f.x, f.y - 60, 16, GALE[2][1], 300, 8); tone('sine', 1200, 220, .16, .12); }
+    if (at(4 / 60)) { f.inv = Math.max(f.inv, 11 / 60); burst(f.x, f.y - 60, 16, GALE[hue(f)][1], 300, 8); tone('sine', 1200, 220, .16, .12); }
     if (at(10 / 60)) {
       moveX(f, (m.back ? f.x - f.face * m.back : foe.x + f.face * (m.str === 0 ? 96 : -96)) - f.x);
       if (m.air) f.y = Math.min(f.y, G - 130);
-      f.face = Math.sign(foe.x - f.x) || f.face; burst(f.x, f.y - 60, 16, GALE[2][1], 300, 8); tone('sine', 220, 1200, .16, .12);
+      f.face = Math.sign(foe.x - f.x) || f.face; burst(f.x, f.y - 60, 16, GALE[hue(f)][1], 300, 8); tone('sine', 220, 1200, .16, .12);
     }
   }
   if (m.slide) f.vx = f.atk > m.from - 3 / 60 && f.atk < m.to && !f.touched ? f.face * m.slide : f.vx * Math.max(0, 1 - dt * 12);
@@ -899,14 +902,14 @@ function cinema(f, foe, dt, live) {                           // 連打のあと
       const d = (f.ca ? CA.dmg : SUPER.final.dmg) * f.scale * (foe === P ? level.dmg : 1) * .5 / SA.blows;
       f.blow = n + 1; foe.hp = Math.max(1, foe.hp - d); foe.combo++; foe.comboDmg += d; foe.comboShow = 1.3;
       foe.flash = .1; foe.tilt = n % 2 ? .16 : .04; shake = 5; sfx.hit(); if (n % 3 === 0) rumble(false);
-      burst(foe.x - f.face * 10, foe.y - 50 - (n * 37) % 60, 7, TINT[f.ch], 440, 7);
+      burst(foe.x - f.face * 10, foe.y - 50 - (n * 37) % 60, 7, TINT[hue(f)], 440, 7);
     }
   } else if (f.cine < SA.beat * SA.blows + .38) {             // ため
     f.move = last; f.atk = .001 + Math.min(1, (f.cine - SA.beat * SA.blows) / .38) * f.move.from * .9; foe.tilt = .16;
   } else {
     const keep = [f.sa, foe.sa]; end(); Object.assign(f, { move: last, power: 2, atk: last.from + .035, touched: false, struck: new Set([foe, ...blocks]) }); foe.open = false; foe.inv = 0; foe.stun = .1;
     damage(foe, (f.ca ? CA.dmg : SUPER.final.dmg) * f.scale * .5, f.face, 'throw', foe.x, foe.y - 70, { raw: true }); [f.sa, foe.sa] = keep;
-    foe.vx *= 1.25; foe.vy = -620; shake = 18; stop = Math.max(stop, 26 / 60); burst(foe.x, foe.y - 70, 26, GALE[f.ch][1], 700, 10); sfx.crash();
+    foe.vx *= 1.25; foe.vy = -620; shake = 18; stop = Math.max(stop, 26 / 60); burst(foe.x, foe.y - 70, 26, GALE[hue(f)][1], 700, 10); sfx.crash();
   }
 }
 // ジャンプの踏み切り中とジャンプ中、やられ中、ガード直後の相手はつかめない（崩れた相手やスタン中の相手はつかめる）
@@ -958,7 +961,7 @@ function impactClash(f, foe) {
   if (!foe.imp || foe.imp < IMPACT.hit - 1.5 / 60 || foe.imp > IMPACT.off || Math.abs(foe.x - f.x) > IMPACT.reach + HW || f.struck.has(foe) || foe.struck.has(f)) return false;
   const x = (f.x + foe.x) / 2, y = f.y - 78;
   for (const [a, b] of [[f, foe], [foe, f]]) { a.imp = a.armor = 0; a.recover = .3; a.vx = -a.face * 620; a.struck.add(b); }
-  blast = { x, y, face: f.face, ch: f.ch, t: 0, soft: true }; stop = STOP.impact / 60; slowmo(.35, x, y); shake = 14; pop(f, '相殺', '#fff0c0'); sfx.clang(); sfx.crash(); rumble(true); return true;
+  blast = { x, y, face: f.face, ch: hue(f), t: 0, soft: true }; stop = STOP.impact / 60; slowmo(.35, x, y); shake = 14; pop(f, '相殺', '#fff0c0'); sfx.clang(); sfx.crash(); rumble(true); return true;
 }
 function impactHits(f, foe) {
   const x0 = Math.min(f.x, f.x + f.face * IMPACT.reach), x1 = Math.max(f.x, f.x + f.face * IMPACT.reach);
@@ -975,15 +978,15 @@ function moveShots(dt) {
     const slow = s.cool > 0 ? .3 : 1; s.cool = Math.max(0, (s.cool || 0) - dt);
     s.x += s.vx * slow * dt; s.y += s.vy * dt; s.t += dt;
     const foe = s.own === P ? E : P, arm = s.big ? null : limbOut(foe);
-    if (s.sun && s.t > 2.6) { burst(s.x, s.y, 24, GALE[2][1], 420, 9); return false; }
+    if (s.sun && s.t > 2.6) { burst(s.x, s.y, 24, GALE[hue(s.own)][1], 420, 9); return false; }
     if (((Math.abs(s.x - foe.x) < HW + s.r && s.y + s.r * .7 > foe.y - tall(foe) - 6 && s.y < foe.y + s.r) || (arm && s.x > arm.x0 && s.x < arm.x1 && Math.abs(s.y - arm.y) < s.r + 8)) && !(s.cool > 0) && hittable(foe, s.big ? 2 : 1) && !foe.held && !foe.hold && !foe.cine) {
       if (s.hits > 1) {                                      // 連続ヒットする弾
         s.hits--; s.cool = .085; damage(foe, s.dmg, Math.sign(s.vx), s.big ? 'big' : 'shot', s.x, clamp(s.y, foe.y - 100, foe.y - 30), { part: true });
         if (s.own.atk && s.own.move.sp === 'shot') s.own.touched = true;
         return true;
       }
-      if (s.sun) { damage(foe, s.last, Math.sign(s.vx), 'big', foe.x, foe.y - 60); burst(s.x, s.y, 34, GALE[2][1], 640, 11); burst(s.x, s.y, 16, '#fff', 500, 8); shake = 16; sfx.crash(); return false; }
-      if (s.big) { damage(foe, s.dmg, Math.sign(s.vx), 'big', s.x, s.y); burst(s.x, s.y, 20, GALE[s.own.ch][1], 560, 9); return false; }
+      if (s.sun) { damage(foe, s.last, Math.sign(s.vx), 'big', foe.x, foe.y - 60); burst(s.x, s.y, 34, GALE[hue(s.own)][1], 640, 11); burst(s.x, s.y, 16, '#fff', 500, 8); shake = 16; sfx.crash(); return false; }
+      if (s.big) { damage(foe, s.dmg, Math.sign(s.vx), 'big', s.x, s.y); burst(s.x, s.y, 20, GALE[hue(s.own)][1], 560, 9); return false; }
       if (s.own.atk && ['shot', 'arch'].includes(s.own.move.sp)) s.own.touched = true;
       damage(foe, s.dmg, Math.sign(s.vx) || 1, 'shot', s.x, s.y, { st: s.st, down: s.down, lift: s.lift, stun: s.stun, lock: s.lock }); return false;
     }
@@ -1007,9 +1010,47 @@ function separate(dt) {
   moveX(P, -s * m); moveX(E, s * m);
 }
 
-// ---- 青鬼の思考 ----
+// ---- 敵の思考。青鬼は近づいて攻め、カゲロウ（ranged）は離れて伸びる手足と炎で止める ----
+function thinkFar(f, foe, L, dist, dy, sup, special) {
+  const c = f.ctl, ai = f.ai, r = Math.random(), can = p => Math.random() < p, edge = f.x < WALL_L + 90 || f.x > WALL_R - 90;
+  const hit = (power, kick, low, back) => { c.melee = .15; c.power = power; c.kick = !!kick; c.back = !!back; c.down = !!low; if (low) ai.duck = .16; };
+  if (!f.ground) {                                            // 空中：下にいれば急降下、離れていれば伸ばすか火を落とす
+    if (!f.leap || f.atk || foe.down) return;
+    if (dist > 170 && G - f.y > 90 && can(L.sp * .35)) special('comet');
+    else if (dist > 50 && dist < 190 && can(L.hit * .35)) hit(Math.floor(Math.random() * 3), can(.7), true);
+    else if (dist < 210 && f.vy > -200 && can(L.hit * .6)) hit(dist < 90 ? 2 : 1, dist < 90);
+    return;
+  }
+  if (foe.leap && foe.vy > -300 && dist < 175 && dy < -30 && can(L.hit * .75)) {   // 飛び込みを落とす
+    if (f.sa >= 1 && can(L.sa * .25)) sup('infernoH'); else if (can(L.sp)) special('plume'); else hit(dist < 90 ? 1 : 2, dist >= 90, false, dist < 90);
+    return;
+  }
+  if (exposed(foe) === 2 && Math.abs(dy) < 40) {
+    if (f.sa >= 3 && dist < 240 && can(L.sa)) { sup('final'); return; }
+    if (f.sa >= 1 && dist < 320 && can(L.sa * .4)) { sup('inferno'); return; }
+  }
+  if (L.di && dist < 200 && Math.abs(dy) < 60 && !f.burn && f.drive > 2.5 && can(L.di * (foe.burn || foe.guard ? .14 : .04))) { c.impact = .15; return; }
+  if (canGrab(f, foe) && can(L.grab * (foe.guard ? 2 : 1))) { c.throw = .15; return; }
+  if (foe.down) {                                             // 倒れている間に、ためた火を重ねるか太陽を置く
+    if (f.sa >= 2 && dist < 330 && can(L.sa * .12)) { sup('sun'); ai.press = can(.5) ? 1.6 : 0; } else if (dist > 150 && can(L.sp * .5)) { special('shot', 0); c.od = 0; ai.press = .5; } else if (dist < 130) { ai.plan = 'back'; ai.planT = .4; }
+    return;
+  }
+  if (dist < 125) {
+    if (can(L.sp * (edge ? .4 : .16))) { special('warp', edge ? 0 : 2); return; }        // 逃げる。端なら相手の後ろへ
+    if (!can(L.hit * .85)) return;
+    if (can(L.mix)) hit(r < .7 ? 1 : 2, true, true, true); else if (r < .5) hit(1, true, false, true); else if (r < .75) hit(0, false, true); else hit(2, false, true, true);
+  } else if (Math.abs(dy) < 95 && dist < 265 && can(L.hit * .7)) {
+    if (can(L.sp * .3)) special('flame', dist < 180 ? 1 : 0); else if (can(L.mix * .35)) hit(r < .5 ? 1 : 2, true, true);
+    else if (r < .5) hit(1); else if (r < .75) hit(1, true); else hit(1, false, true);
+  } else if (Math.abs(dy) < 95 && dist < 345 && can(L.hit * .5)) hit(2, false, can(L.mix));
+  else if (dist > 260 && can(L.sp * .8)) {
+    if (f.sa >= 2 && !shotOut(f) && can(L.sa * .06)) { sup('sun'); ai.press = 1.1; return; }
+    if (r < .5) { special('shot'); if (can(.25)) { c.od = 0; ai.press = .5; } } else if (r < .8) special('arch', dist < 340 ? 0 : dist < 500 ? 1 : 2);
+    else if (r < .92) special('float'); else special('warp', 1);
+  } else if (foe.atk && dist < 220 && can(L.sp * .1)) special('float');
+}
 function think(f, foe, dt) {
-  const c = f.ctl, ai = f.ai, L = level;
+  const c = f.ctl, ai = f.ai, L = level, ranged = f.ch === 2;
   const sup = k => { c.su = k; c.super = .15; };
   const special = (k, str = Math.floor(Math.random() * 3)) => { c.sp = k; c.str = str; c.shoot = .15; if (f.drive > 3.5 && !f.burn && Math.random() < L.sp * .4) c.od = .15; };
   const dash = d => { c.dash = d; c.dashT = .1; };
@@ -1017,7 +1058,7 @@ function think(f, foe, dt) {
 
   for (const s of shots) if (s.own === foe && !s.seen && Math.hypot(s.x - f.x, s.y - f.y + 60) < 210 && (f.x - s.x) * s.vx > 0) {
     s.seen = true;
-    if (Math.random() < L.dodge) { if (f.ground && Math.random() < L.sp * .6) special('whirl'); else if (!shotOut(f) && Math.random() < .3) special('shot'); else c.jump = .2; }
+    if (Math.random() < L.dodge) { if (f.ground && ranged && Math.random() < L.sp * .3) special('warp', Math.random() < .5 ? 0 : 1); else if (f.ground && Math.random() < L.sp * .6) special('whirl'); else if (!shotOut(f) && Math.random() < .3) special('shot'); else c.jump = .2; }
     else if (Math.random() < L.guard) ai.guardT = .4;
   }
   if (foe.atk && foe.struck !== ai.saw) {
@@ -1034,9 +1075,9 @@ function think(f, foe, dt) {
   if (!f.touched) ai.chained = false;                         // 当たったら次の技へつなぐ
   else if (f.atk && !ai.chained) { ai.chained = true;
     if (foe.stun > 0 && !f.move.su && f.sa >= 3 && Math.random() < L.sa) sup('final');
-    else if (foe.stun > 0 && f.move.od && f.sa >= 2 && Math.random() < L.sa * .6) sup('storm');
-    else if (foe.stun > 0 && !f.move.sp && f.sa >= 1 && Math.random() < L.sa * .2) sup('wind');
-    else if (!f.move.sp && !f.move.air && Math.random() < L.sp * .5) special('rush', Math.min(1, f.power)); else if (f.drive > 4.5 && !f.move.nc && foe.stun > 0 && Math.random() < L.sp * .2) { dash(f.face); ai.t = .16; }
+    else if (foe.stun > 0 && f.move.od && f.sa >= 2 && Math.random() < L.sa * .6) sup(ranged ? 'sun' : 'storm');
+    else if (foe.stun > 0 && !f.move.sp && f.sa >= 1 && Math.random() < L.sa * .2) sup(ranged ? 'inferno' : 'wind');
+    else if (!f.move.sp && !f.move.air && Math.random() < L.sp * .5) special(ranged ? 'flame' : 'rush', ranged ? 0 : Math.min(1, f.power)); else if (f.drive > 4.5 && !f.move.nc && foe.stun > 0 && Math.random() < L.sp * .2) { dash(f.face); ai.t = .16; }
     else if (f.move.next && Math.random() < L.hit) { c.melee = .2; c.power = f.move.next.power; c.kick = true; c.down = false; }
     else if (f.power === 0 && Math.random() < L.hit * .6) { c.melee = .2; c.power = 0; }
   }
@@ -1045,7 +1086,7 @@ function think(f, foe, dt) {
     ai.woke = true;
     if (dist < 170 && Math.random() < L.guard + .3) { ai.guardT = f.down + .35; ai.low = Math.random() < .5; }
     else if (dist < 110 && Math.random() < L.sp * .4) { ai.wake = true; }
-  } else if (!f.down && ai.woke) { ai.woke = false; if (ai.wake) { ai.wake = false; special('rise', 2); c.od = .15; } }
+  } else if (!f.down && ai.woke) { ai.woke = false; if (ai.wake) { ai.wake = false; if (ranged) special('warp', 2); else { special('rise', 2); c.od = .15; } } }
   if (f.held && !ai.held && Math.random() < L.tech) c.throw = .2;
   ai.held = f.held;
   // 相手のインパクトを見たら、強さに応じて少し遅れてインパクトを返す
@@ -1054,7 +1095,7 @@ function think(f, foe, dt) {
   if (ai.back > 0 && (ai.back -= dt) <= 0) { ai.guardT = 0; c.guard = false; c.impact = .2; }
   if ((ai.planT -= dt) <= 0) {
     const r = Math.random();
-    ai.plan = r < .62 ? 'close' : r < .85 ? 'range' : 'back';
+    ai.plan = ranged ? r < .18 ? 'close' : r < .8 ? 'range' : 'back' : r < .62 ? 'close' : r < .85 ? 'range' : 'back';
     ai.planT = ai.plan === 'back' ? rnd(.3, .6) : rnd(.8, 1.8);
   }
   if (f.ground && !f.atk && !c.guard && !f.dash && !f.sprint) {
@@ -1063,7 +1104,7 @@ function think(f, foe, dt) {
   }
   let go = 0;
   if (ai.plan === 'close') go = dist > 78 ? dir : 0;
-  else if (ai.plan === 'range') go = dist > 460 ? dir : dist < 270 ? -dir : 0;
+  else if (ai.plan === 'range') go = dist > (ranged ? 400 : 460) ? dir : dist < (ranged ? 240 : 270) ? -dir : 0;
   else go = -dir;
   if (dist < 60 && dy < -80) go = f.x > W / 2 ? -1 : 1;          // 真上に乗られたら位置を変える
   if ((go < 0 && f.x < WALL_L + 50) || (go > 0 && f.x > WALL_R - 50)) { go = dir; ai.plan = 'close'; }
@@ -1074,9 +1115,11 @@ function think(f, foe, dt) {
     const ahead = f.x + go * 62;
     for (const b of blocks) if (b.type === 'spike' && ahead > b.x - 6 && ahead < b.x + b.w + 6 && (f.x < b.x || f.x > b.x + b.w)) c.jump = .1;
   }
+  c.hold = c.holdK = (ai.press -= dt) > 0;
   if ((ai.t -= dt) > 0 || c.guard) return;
   ai.t = L.think * rnd(.7, 1.3);
   const wall = blocker(f.x, f.y - 70, foe.x, foe.y - 70);
+  if (ranged) { thinkFar(f, foe, L, dist, dy, sup, special); return; }
   if (f.ground && foe.leap && foe.vy > -300 && dist < 105 && dy < -30 && !wall && Math.random() < L.hit * .75) {   // 飛び込みは対空で落とす
     if (f.sa >= 2 && Math.random() < L.sa * .3) { sup('storm'); return; }
     if (Math.random() < L.sp) { special('rise'); return; }
@@ -1140,7 +1183,7 @@ function afterRound() {
   setMode('over'); call('');
   const won = P.wins === 2;
   $('rTitle').textContent = won ? '勝利！' : '敗北…';
-  $('rText').textContent = `${NAMES[P.ch]} ${P.wins} 対 ${E.wins} 青鬼。` + (won ? '見事、青鬼を退けた。' : P.ch === 2 ? '伸びる手足で遠くから止め、近づかれたら陽炎渡りで逃げるのがコツ。' : 'まずはガードを固めて、相手の空振りに中パンチから攻めるのがコツ。');
+  $('rText').textContent = `${NAMES[P.ch]} ${P.wins} 対 ${E.wins} ${NAMES[E.ch]}。` + (won ? `見事、${NAMES[E.ch]}を退けた。` : E.ch === 2 ? '離れると焼かれる。弾は跳び越え、伸びた手足は殴り返して近づくのがコツ。' : P.ch === 2 ? '伸びる手足で遠くから止め、近づかれたら陽炎渡りで逃げるのがコツ。' : 'まずはガードを固めて、相手の空振りに中パンチから攻めるのがコツ。');
   $('result').hidden = false; $('pauseBtn').hidden = true; document.body.classList.remove('play'); $('again').focus();
 }
 function toTitle() {
@@ -1318,6 +1361,12 @@ function choose(ch) {
   try { localStorage.setItem('duel-who', ch); } catch {}
 }
 for (const e of document.querySelectorAll('[name=who]')) e.onchange = () => choose(+e.value);
+function chooseFoe(ch) {
+  if (E.ch !== ch) { E.ch = ch; if (mode === 'title') { newRound(); setMode('title'); call(''); } }
+  $('foe' + ch).checked = true; $('n1').textContent = NAMES[ch];
+  try { localStorage.setItem('duel-foe', ch); } catch {}
+}
+for (const e of document.querySelectorAll('[name=foe]')) e.onchange = () => chooseFoe(+e.value);
 $('cmdHelp').innerHTML = HELP0;
 function padHelp(on) { $('padHelp').hidden = $('cmdHelp').hidden = !on; $('mouseHelp').hidden = on; }
 function rumble(heavy) {
@@ -1368,11 +1417,11 @@ function padMenu(hit) {
   if (!panel) return;
   const btns = [...panel.querySelectorAll('button')], at = Math.max(0, btns.indexOf(document.activeElement));
   const side = (hit('R') ? 1 : 0) - (hit('L') ? 1 : 0), move = (hit('D') ? 1 : 0) - (hit('U') ? 1 : 0);
-  if (panel.id === 'title') {                                 // 上下で「キャラ・強さ・勝負」の行を選び、左右で変える
-    const sets = [...panel.querySelectorAll('fieldset')]; menuRow = clamp(menuRow + move, 0, 2);
+  if (panel.id === 'title') {                                 // 上下で「キャラ・相手・強さ・勝負」の行を選び、左右で変える
+    const sets = [...panel.querySelectorAll('fieldset')]; menuRow = clamp(menuRow + move, 0, 3);
     sets.forEach((e, i) => e.classList.toggle('pick', i === menuRow)); if (move) $('start').blur();
-    if (menuRow === 2 && document.activeElement !== $('start')) $('start').focus();
-    if (side) { const list = [...document.querySelectorAll(menuRow ? '[name=lv]' : '[name=who]')], e = list[clamp(list.findIndex(r => r.checked) + side, 0, list.length - 1)]; e.checked = true; if (!menuRow) choose(+e.value); }
+    if (menuRow === 3 && document.activeElement !== $('start')) $('start').focus();
+    if (side) { const list = [...document.querySelectorAll(`[name=${['who', 'foe', 'lv', 'lv'][menuRow]}]`)], e = list[clamp(list.findIndex(r => r.checked) + side, 0, list.length - 1)]; e.checked = true; if (menuRow === 0) choose(+e.value); if (menuRow === 1) chooseFoe(+e.value); }
     if (hit(0) || hit(9)) $('start').click(); return;
   }
   if (move) btns[clamp(at + move, 0, btns.length - 1)].focus();
@@ -1522,7 +1571,8 @@ function fist([x, y], c, k) {
 const LOOK = [
   { skin: '#f3c096', leg: '#3d4bb0', leg2: '#2a3482', top: '#3d4bb0', top2: '#2a3482', belt: '#ffd35c', band: '#c9f7dc', foot: '#f3c096', wrap: '#e6dccb' },
   { skin: '#22a39d', leg: '#1d8f8b', leg2: '#126a6c', top: '#22a39d', top2: '#157a7a', belt: '#f3b52e', foot: '#157a7a' },
-  { skin: '#f7ecd6', leg: '#f7ecd6', leg2: '#cdb795', top: '#f7ecd6', top2: '#cdb795', belt: '#d5304a', band: '#46246b', foot: '#46246b', wrap: '#ffcf4a' },
+  { skin: '#f7ecd6', leg: '#f7ecd6', leg2: '#cdb795', top: '#f7ecd6', top2: '#cdb795', belt: '#d5304a', band: '#46246b', foot: '#46246b', wrap: '#ffcf4a', mark: '#3f7fe0' },
+  { skin: '#5a5078', leg: '#5a5078', leg2: '#3a3354', top: '#5a5078', top2: '#3a3354', belt: '#ffcf4a', band: '#8c1733', foot: '#8c1733', wrap: '#ffcf4a', mark: '#ff8fb5' },
 ];
 // 伸びる手足：包帯を巻いた帯が、しなりながら相手へ届く
 function band(x0, y0, x1, y1, w, c, kick) {
@@ -1530,7 +1580,7 @@ function band(x0, y0, x1, y1, w, c, kick) {
   const path = () => { g.beginPath(); g.moveTo(x0, y0); g.bezierCurveTo(x0 + dx * .3 + nx * sag, y0 + dy * .3 + ny * sag, x0 + dx * .7 - nx * sag * .5, y0 + dy * .7 - ny * sag * .5, x1, y1); };
   g.lineCap = 'round'; g.lineJoin = 'round';
   g.strokeStyle = c.leg2; g.lineWidth = w; path(); g.stroke(); g.strokeStyle = c.leg; g.lineWidth = w * .78; path(); g.stroke();
-  g.lineCap = 'butt'; g.strokeStyle = '#3f7fe0'; g.lineWidth = w * .8; g.setLineDash([3.5, 10.5]); g.lineDashOffset = -5; path(); g.stroke(); g.setLineDash([]);   // 包帯の巻き目
+  g.lineCap = 'butt'; g.strokeStyle = c.mark; g.lineWidth = w * .8; g.setLineDash([3.5, 10.5]); g.lineDashOffset = -5; path(); g.stroke(); g.setLineDash([]);   // 包帯の巻き目
   const a = Math.atan2(dy, dx); g.save(); g.translate(x1, y1); g.rotate(a);
   g.fillStyle = c.wrap; g.fillRect(-13, -w * .62, 6, w * 1.24);                       // 金の輪
   g.fillStyle = c.foot; g.beginPath(); if (kick) g.ellipse(3, 1, 12, 8, -.3, 0, 7); else g.arc(2, 0, 9.5, 0, 7); g.fill();
@@ -1538,17 +1588,17 @@ function band(x0, y0, x1, y1, w, c, kick) {
 }
 function drawHood(g, c, hx, hd, sh, f) {                      // 頭巾と面。とがった先に蒼い火がともる
   const sway = Math.sin(clock * 5) * 4 - clamp(f.vx * f.face * .03, -16, 16), tx = hx - 27 + sway * .6, ty = hd - 33 - f.vy * .012;
-  for (const [col, k] of [[GALE[2][0], 1], [GALE[2][1], .72], ['#fff', .38]]) {
+  for (const [col, k] of [[fire[0], 1], [fire[1], .72], ['#fff', .38]]) {
     const h = (30 + Math.sin(clock * 21) * 5) * k, w = 11 * k; g.fillStyle = col; g.beginPath(); g.moveTo(tx - w, ty + 1); g.quadraticCurveTo(tx - w * 1.1, ty - h * .5, tx - 6 * k - f.vx * f.face * .02, ty - h); g.quadraticCurveTo(tx + w * 1.2, ty - h * .4, tx + w, ty + 1); g.quadraticCurveTo(tx, ty + 9 * k, tx - w, ty + 1); g.fill();
   }
   g.fillStyle = c.band; g.beginPath(); g.moveTo(hx + 14, hd - 14); g.quadraticCurveTo(hx - 4, hd - 27, tx, ty + 4); g.quadraticCurveTo(hx - 25, hd - 6, hx - 21, sh + 8); g.quadraticCurveTo(0, sh + 17, hx + 20, sh + 5); g.quadraticCurveTo(hx + 12, hd + 12, hx + 17, hd - 4); g.fill();
   g.strokeStyle = c.wrap; g.lineWidth = 3.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(hx - 21, sh + 8); g.quadraticCurveTo(0, sh + 17, hx + 20, sh + 5); g.stroke();
   g.fillStyle = '#fffaf2'; g.beginPath(); g.moveTo(hx, hd - 13); g.quadraticCurveTo(hx + 20, hd - 16, hx + 19, hd); g.quadraticCurveTo(hx + 17, hd + 13, hx + 8, hd + 15); g.quadraticCurveTo(hx - 3, hd + 8, hx, hd - 13); g.fill();   // 面
-  g.fillStyle = '#2b1230'; g.beginPath(); g.ellipse(hx + 11.5, hd - 2, 5, 2.6, .28, 0, 7); g.fill(); g.fillStyle = '#6cc4ff'; g.beginPath(); g.arc(hx + 12.5, hd - 1.8, 1.7, 0, 7); g.fill();
+  g.fillStyle = '#2b1230'; g.beginPath(); g.ellipse(hx + 11.5, hd - 2, 5, 2.6, .28, 0, 7); g.fill(); g.fillStyle = c.mark; g.beginPath(); g.arc(hx + 12.5, hd - 1.8, 1.7, 0, 7); g.fill();
   shape(g, c.belt, [[hx + 6, hd + 3], [hx + 9, hd + 3], [hx + 7.5, hd + 11]]); shape(g, c.belt, [[hx + 9, hd - 13], [hx + 12, hd - 13], [hx + 11, hd - 8]]);
 }
 function drawFighter(f) {
-  const c = LOOK[f.ch], g = ctx, oni = f.ch === 1, kg = f.ch === 2, k = oni ? 1.08 : 1;
+  const c = LOOK[hue(f)], g = ctx, oni = f.ch === 1, kg = f.ch === 2, k = oni ? 1.08 : 1;
   if (f.inv > 0 && !f.fall && !f.flip && !f.down && stop <= 0 && !f.atk && f.hp > 0 && Math.sin(clock * 50) > .3) return;
   let floor = G; for (const b of blocks) if (b.type !== 'spike' && f.x > b.x && f.x < b.x + b.w && b.y >= f.y - 1) floor = Math.min(floor, b.y);
   g.fillStyle = '#2b123066'; g.beginPath(); g.ellipse(f.x, floor + 3, Math.max(12, 34 - (floor - f.y) * .08), 6, 0, 0, 7); g.fill();
@@ -1644,7 +1694,7 @@ function drawFighter(f) {
     g.fillStyle = '#fff3df'; for (const [x, y, r] of [[-10, -6, 12], [-14, 6, 10], [0, -13, 11], [9, -11, 8]]) { g.beginPath(); g.arc(hx + x, hd + y, r, 0, 7); g.fill(); }
   }
   if (!kg) { g.fillStyle = c.skin; g.beginPath(); g.arc(hx, hd, 16, 0, 7); g.fill(); }
-  if (kg) drawHood(g, c, hx, hd, sh, f);
+  if (kg) fire = GALE[hue(f)], drawHood(g, c, hx, hd, sh, f);
   else if (oni) {
     shape(g, '#ffd35c', [[hx + 1, hd - 14], [hx + 9, hd - 34], [hx + 12, hd - 11]]); shape(g, '#e59b2a', [[hx - 11, hd - 16], [hx - 8, hd - 33], [hx - 1, hd - 17]]);
     g.fillStyle = '#fff'; g.beginPath(); g.arc(hx + 9, hd - 2, 4.6, 0, 7); g.fill(); g.fillStyle = '#d42a3f'; g.beginPath(); g.arc(hx + 10.5, hd - 1.5, 2.3, 0, 7); g.fill();
@@ -1705,7 +1755,7 @@ function drawFighter(f) {
 // 蒼い炎の束。(x0,y0)から(x1,y1)へ、広がりながら流れる
 function flames(x0, y0, x1, y1, w0, w1, n, q) {
   const g = ctx, dx = x1 - x0, dy = y1 - y0;
-  for (const [col, k] of [[GALE[2][0], 1], [GALE[2][1], .7], [GALE[2][2], .36]]) {
+  for (const [col, k] of [[fire[0], 1], [fire[1], .7], [fire[2], .36]]) {
     g.fillStyle = col;
     for (let i = 0; i < n; i++) {
       const p = (clock * 2.6 + i / n) % 1, r = (w0 + (w1 - w0) * p) * k * q * (1 - p ** 5), wob = Math.sin(clock * 17 + i * 2.4) * w1 * .3 * p, x = x0 + dx * p, y = y0 + dy * p + wob;
@@ -1734,13 +1784,14 @@ function drawBlaze(f, front) {
 }
 function drawSun(x, y, r, a) {                                // 蒼い太陽
   const g = ctx; if (r < 1) return; g.save(); g.translate(x, y); g.globalAlpha = a;
-  for (const [col, k, n, sp] of [[GALE[2][0], 1.34, 14, 1.6], [GALE[2][1], 1.14, 11, -2.2]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const t = clock * sp + i * Math.PI / n, q = r * (i % 2 ? .84 : k + Math.sin(clock * 13 + i) * .06); g.lineTo(Math.cos(t) * q, Math.sin(t) * q); } g.fill(); }
-  g.fillStyle = GALE[2][2]; g.beginPath(); g.arc(0, 0, r * .8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-r * .12, -r * .12, r * .55, 0, 7); g.fill();
-  g.strokeStyle = GALE[2][1]; g.lineWidth = Math.max(3, r * .07); for (const i of [0, 1, 2]) { g.beginPath(); g.arc(0, 0, r * (.3 + i * .17), clock * 5 + i * 2, clock * 5 + i * 2 + 1.7); g.stroke(); }
+  for (const [col, k, n, sp] of [[fire[0], 1.34, 14, 1.6], [fire[1], 1.14, 11, -2.2]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n * 2; i++) { const t = clock * sp + i * Math.PI / n, q = r * (i % 2 ? .84 : k + Math.sin(clock * 13 + i) * .06); g.lineTo(Math.cos(t) * q, Math.sin(t) * q); } g.fill(); }
+  g.fillStyle = fire[2]; g.beginPath(); g.arc(0, 0, r * .8, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(-r * .12, -r * .12, r * .55, 0, 7); g.fill();
+  g.strokeStyle = fire[1]; g.lineWidth = Math.max(3, r * .07); for (const i of [0, 1, 2]) { g.beginPath(); g.arc(0, 0, r * (.3 + i * .17), clock * 5 + i * 2, clock * 5 + i * 2 + 1.7); g.stroke(); }
   g.restore();
 }
 function drawGust(f, front) {
   if (f.ch === 2 && f.hp > 0) {
+    fire = GALE[hue(f)];
     if (f.atk) drawBlaze(f, front);
     if (!front && (f.float > 0 || (f.atk && f.move.sp === 'float' && !f.ground))) { ctx.save(); ctx.translate(f.x, f.y + 6); flames(0, 0, 0, 26, 16, 6, 7, f.float > 0 ? Math.min(1, f.float * 4) : .8); ctx.restore(); }
     if (f.move.sp !== 'final') return;
@@ -1748,7 +1799,7 @@ function drawGust(f, front) {
   const m = f.move; if (!f.atk || !m.sp || ['wind', 'shot', 'rev', 'palm', 'charge'].includes(m.sp) || f.hp <= 0) return;
   const storm = m.sp === 'storm', dash = m.sp === 'rush' || m.sp === 'final';
   const g = ctx, q = clamp(f.atk / m.from, 0, 1) * clamp((m.to + .14 - f.atk) / .14, 0, 1); if (q <= 0) return;
-  const cols = m.od ? ['#ffb52e', '#fff06a', '#ffffff'] : f.ch === 2 ? GALE[2] : f.id ? ['#ff7a3c', '#ffd35c', '#fff0c0'] : ['#2fc48c', '#a6f5cf', '#ffffff'];
+  const cols = m.od ? ['#ffb52e', '#fff06a', '#ffffff'] : f.ch === 2 ? fire : f.ch ? ['#ff7a3c', '#ffd35c', '#fff0c0'] : ['#2fc48c', '#a6f5cf', '#ffffff'];
   g.save(); g.translate(f.x, f.y); g.scale(f.face, 1); g.lineCap = 'round'; g.globalAlpha = q * .85;
   if (dash && !front) for (let i = 0; i < 6; i++) {           // 後ろへ流れる筋
     const y = -18 - i * 17, L = 60 + (i * 37 + clock * 400) % 70;
@@ -1763,12 +1814,13 @@ function drawGust(f, front) {
   g.restore();
 }
 // 剛風撃：ためている間は拳へ風（青鬼は炎）が渦を巻いて集まり、打つ瞬間に衝撃波が前へ抜ける
-const GALE = [['#0f7f5c', '#4fd6a0', '#d8ffe9'], ['#c2321c', '#ff8a3c', '#ffe9a0'], ['#2247d6', '#45aaff', '#e6f8ff']];
+const GALE = [['#0f7f5c', '#4fd6a0', '#d8ffe9'], ['#c2321c', '#ff8a3c', '#ffe9a0'], ['#2247d6', '#45aaff', '#e6f8ff'], ['#c01a58', '#ff6a9c', '#ffe8f0']];
+let fire = GALE[2];                                           // いま描いているカゲロウの炎の色
 let blast = null;                                            // 当たった瞬間の演出 { x, y, face, id, t, soft }
 // 風纏い：ためている間と、まとっている間に体のまわりを回る風（青鬼は炎）
 function drawDen(f, front) {
   const making = f.atk && f.move.sp === 'charge'; if ((!f.den && !making) || f.hp <= 0) return;
-  const g = ctx, cols = GALE[f.ch], q = f.den ? 1 : Math.min(1, f.atk / f.move.from);
+  const g = ctx, cols = GALE[hue(f)], q = f.den ? 1 : Math.min(1, f.atk / f.move.from);
   g.save(); g.translate(f.x, f.y - 58 + f.duck * 18); g.lineCap = 'round';
   for (let i = 0; i < 3; i++) {
     const a = clock * (5 + i) + i * 2.1, w = (44 + i * 5) * (making ? 1.9 - q * .9 : 1), y = -30 + i * 32;
@@ -1779,7 +1831,7 @@ function drawDen(f, front) {
 }
 function drawGale(f, front) {
   if (!f.imp || f.hp <= 0) return;
-  const g = ctx, cols = GALE[f.ch], q = Math.min(1, f.imp / IMPACT.hit), after = f.imp - IMPACT.hit;
+  const g = ctx, cols = GALE[hue(f)], q = Math.min(1, f.imp / IMPACT.hit), after = f.imp - IMPACT.hit;
   g.save(); g.translate(f.x, f.y); g.scale(f.face, 1); g.lineCap = 'round';
   if (after < 0) {
     const hx = -14 - q * 8, hy = -92;                        // 引いた拳
@@ -1860,7 +1912,7 @@ function draw(dt) {
   const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
   if (veil) { ctx.fillStyle = veil.cine ? '#1a0a2499' : '#1a0a24d0'; ctx.fillRect(-W, -H, W * 3, H * 3); }
   if (veil?.move.su && !veil.cine) {                                  // 発動の瞬間：集中線と技名
-    const t = 1 - clamp(stop / SA.freeze, 0, 1), col = GALE[veil.ch][1], cx = veil.x, cy = veil.y - 66;
+    const t = 1 - clamp(stop / SA.freeze, 0, 1), col = GALE[hue(veil)][1], cx = veil.x, cy = veil.y - 66;
     for (let i = 0; i < 18; i++) { const a = i * Math.PI / 9 + t * .5, r0 = 80 + 60 * (i % 3) + (1 - t) * 120; ctx.save(); ctx.translate(cx, cy); ctx.rotate(a); shape(ctx, i % 2 ? col : '#fff0c0', [[r0, -2], [r0 + 260 + i % 4 * 60, -9], [r0 + 260 + i % 4 * 60, 9], [r0, 2]]); ctx.restore(); }
     star(cx, cy, 54 + Math.sin(t * Math.PI) * 60, t * 5, col); star(cx, cy, 30 + Math.sin(t * Math.PI) * 38, -t * 5, '#fff');
     ctx.font = '400 76px "Dela Gothic One",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 18; ctx.strokeStyle = '#2b1230';
@@ -1868,15 +1920,15 @@ function draw(dt) {
   }
   drawBlast(false, 0);
   for (const f of fighters) if (f.sprint > 0) for (let i = 1; i < 6; i++) {   // 疾走の残像
-    ctx.globalAlpha = .5 - i * .08; ctx.strokeStyle = TINT[f.ch]; ctx.lineWidth = 8 - i; ctx.lineCap = 'round'; const y = f.y - 8 - i * 19;
+    ctx.globalAlpha = .5 - i * .08; ctx.strokeStyle = TINT[hue(f)]; ctx.lineWidth = 8 - i; ctx.lineCap = 'round'; const y = f.y - 8 - i * 19;
     ctx.beginPath(); ctx.moveTo(f.x - f.face * 12, y); ctx.lineTo(f.x - f.face * (70 + (i * 53 + clock * 500) % 80), y); ctx.stroke(); ctx.globalAlpha = 1;
   }
   for (const f of [front === P ? E : P, front]) { drawGust(f, false); drawGale(f, false); drawDen(f, false); drawFighter(f); drawDen(f, true); drawGale(f, true); drawGust(f, true); }
   drawBlast(true, paused ? 0 : dt);
   for (const b of blocks) if (b.type === 'spike') drawBlock(b);
   for (const s of shots) {
-    if (s.sun) { drawSun(s.x, s.y, s.r * Math.min(1, .4 + s.t * 6), 1); continue; }
-    const a = Math.atan2(s.vy, s.vx), [out, mid] = [['#1fae7a', '#a6f5cf'], ['#ff5a2e', '#ffc04a'], ['#2247d6', '#6cc4ff']][s.own.ch], w = Math.sin(s.t * 40) * 2;
+    if (s.sun) { fire = GALE[hue(s.own)]; drawSun(s.x, s.y, s.r * Math.min(1, .4 + s.t * 6), 1); continue; }
+    const a = Math.atan2(s.vy, s.vx), [out, mid] = [['#1fae7a', '#a6f5cf'], ['#ff5a2e', '#ffc04a'], ['#2247d6', '#6cc4ff'], ['#c01a58', '#ff8fb5']][hue(s.own)], w = Math.sin(s.t * 40) * 2;
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a); if (s.big) ctx.scale(2.3, 2.3); else if (s.od || s.r > 18) ctx.scale(1.35, 1.35);
     for (const [r, c, tail] of [[19 + w, out, 46], [14 + w, mid, 28], [8, '#fff', 10]]) {
       ctx.globalAlpha = c === out ? .75 : 1; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); ctx.quadraticCurveTo(-r * .8, r * .9, -tail, Math.sin(s.t * 50) * 5); ctx.quadraticCurveTo(-r * .8, -r * .9, 0, -r); ctx.fill();
@@ -1891,7 +1943,7 @@ function draw(dt) {
   }
   for (const f of fighters) if (f.comboShow > 0 && f.combo > 1) {            // 攻めた側にヒット数と合計ダメージ
     const left = f.id === 1, x = left ? 40 : W - 40; ctx.globalAlpha = Math.min(1, f.comboShow * 4); ctx.textAlign = left ? 'left' : 'right'; ctx.strokeStyle = '#2b1230';
-    ctx.font = '400 46px "Dela Gothic One",sans-serif'; ctx.lineWidth = 12; ctx.strokeText(f.combo + 'ヒット', x, 226); ctx.fillStyle = TINT[other(f).ch]; ctx.fillText(f.combo + 'ヒット', x, 226);
+    ctx.font = '400 46px "Dela Gothic One",sans-serif'; ctx.lineWidth = 12; ctx.strokeText(f.combo + 'ヒット', x, 226); ctx.fillStyle = TINT[hue(other(f))]; ctx.fillText(f.combo + 'ヒット', x, 226);
     ctx.font = '400 24px "Dela Gothic One",sans-serif'; ctx.lineWidth = 8; ctx.strokeText('ダメージ ' + Math.round(f.comboDmg), x, 260); ctx.fillStyle = '#fffaf2'; ctx.fillText('ダメージ ' + Math.round(f.comboDmg), x, 260);
   }
   ctx.globalAlpha = 1;
@@ -1915,7 +1967,7 @@ function hud() {
 }
 
 // ---- 起動 ----
-try { const v = localStorage.getItem('duel-level'); if (LEVELS[v]) $('lv' + v).checked = true; if (localStorage.getItem('duel-who') === '2') choose(2); } catch {}
+try { const v = localStorage.getItem('duel-level'); if (LEVELS[v]) $('lv' + v).checked = true; if (localStorage.getItem('duel-who') === '2') choose(2); if (localStorage.getItem('duel-foe') === '2') chooseFoe(2); } catch {}
 const STEP = 1 / 120; let last = 0, acc = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
