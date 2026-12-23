@@ -104,7 +104,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>左ボタン</kbd></dt><dd>刀で近接攻撃</dd>
     <dt><kbd>右ボタン</kbd></dt><dd>手裏剣。自動で狙う</dd>
     <dt><kbd>R1 / RB</kbd></dt><dd>押している間ガード</dd>
-    <dt><kbd>L1 / LB</kbd></dt><dd>押している間スローモーション</dd>
+    <dt><kbd>L1 / LB</kbd></dt><dd>スローモーションの切り替え</dd>
   </dl>
   <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
   <fieldset><legend>青鬼の強さ</legend>
@@ -164,7 +164,7 @@ let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], 
 let fighters = [];
 // スローモーション。on=発動中, k=効き具合(0〜1), gauge=残量, empty=使い切って回復待ち
 const slow = { on: false, k: 0, gauge: 100, empty: false };
-const SLOW = { rate: .3, drain: 100 / 3, refill: 100 / 9 };
+const SLOW = { rate: .3, drain: 100 / 10, refill: 100 / 10 };   // 満タンで10秒、回復も10秒
 const pace = () => 1 - (1 - SLOW.rate) * slow.k;
 function updateSlow(dt) {
   if (slow.gauge >= 25) slow.empty = false;
@@ -173,6 +173,7 @@ function updateSlow(dt) {
   slow.on = on;
   slow.gauge = clamp(slow.gauge + (on ? -SLOW.drain : mode === 'fight' ? SLOW.refill : 0) * dt, 0, 100);
   if (slow.gauge <= 0) slow.empty = true;
+  if (slow.empty || mode !== 'fight') stick.slow = false;   // 使い切るか決着がついたら自動で解除
   slow.k += ((on ? 1 : 0) - slow.k) * Math.min(1, dt * 14);
 }
 const mouse = { x: W, y: G - 70 };
@@ -269,9 +270,9 @@ function blocked(f, dmg, dir, melee, x, y) {
   f.hp = Math.max(Math.min(1, f.hp), f.hp - dmg * .1);
   f.gp -= melee ? 24 : 14; f.gwait = .9; f.block = .16; f.vx = dir * 190;
   if (melee) foe.vx = -dir * 260;
-  stop = .035; burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang();
+  stop = .07; burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang();
   if (f.gp <= 0) {
-    f.gp = 0; f.broken = f.stun = 1; f.guard = false; f.chain = 0; f.flash = .12;
+    stop = .22; f.gp = 0; f.broken = f.stun = 1; f.guard = false; f.chain = 0; f.flash = .12;
     shake = 9; burst(f.x, f.y - 70, 24, '#ffe08a', 560, 9); sfx.crash(); rumble(true);
   } else if (f === P) rumble(false);
   return true;
@@ -287,7 +288,7 @@ function damage(f, dmg, dir, melee, x, y) {
   f.stun = heavy ? .45 : melee ? .26 : .14;
   f.vx = dir * (heavy ? 620 : melee ? 230 : 160);
   if (heavy) { f.vy = -430; f.ground = false; f.inv = .95; f.chain = 0; }
-  stop = heavy ? .11 : .05; shake = heavy ? 13 : 6;
+  stop = f.hp <= 0 ? .4 : heavy ? .22 : melee ? .13 : .09; shake = heavy ? 13 : 6;
   burst(x, y, heavy ? 20 : 11, '#fff3c4', 480, 8); sfx.hit(); rumble(heavy);
   if (f.hp <= 0) endRound();
   return true;
@@ -491,13 +492,14 @@ function setPause(on) {
   if (on) $('resume').focus(); else document.activeElement?.blur();
 }
 function update(real) {
+  shake = Math.max(0, shake - real * 45);
+  if (stop > 0) { stop -= real; return; }                     // 攻撃が当たった瞬間は全部止める
   updateSlow(real);
   const dt = real * pace();   // 剣士も青鬼も手裏剣も同じだけ遅くなる
-  clock += dt; modeT += real; shake = Math.max(0, shake - dt * 45);
+  clock += dt; modeT += real;
   for (const b of blocks) b.shake = Math.max(0, b.shake - dt);
   bits = bits.filter(b => { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 9; return b.t < b.life; });
   if (mode === 'title' || mode === 'over') return;
-  if (stop > 0) { stop -= real; return; }
   if (mode === 'intro' && modeT > 1.1) { setMode('fight'); call('はじめ！'); sfx.drum(); }
   if (mode === 'fight') {
     if (modeT > .7 && $('call').textContent) call('');
@@ -577,9 +579,10 @@ function pollPad() {
   // つながった瞬間に押されていたボタンは操作に数えない
   if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
-  stick.l = now.L; stick.r = now.R; stick.guard = !!now[5]; stick.slow = !!now[4];
+  stick.l = now.L; stick.r = now.R; stick.guard = !!now[5]; 
   if (playing() && hit(9)) setPause(!paused);
   else if (playing() && !paused) {
+    if (hit(4) && mode === 'fight') stick.slow = !stick.slow && !slow.empty;
     for (const k in PAD_ACT) if (hit(k)) {
       if (PAD_ACT[k] === 'shoot') {            // 右スティックを倒していればその方向、なければ相手へ
         const ax = g.axes[2] || 0, ay = g.axes[3] || 0;
@@ -881,7 +884,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   pollPad();
   if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
-  draw(paused ? 0 : dt * pace()); hud(); requestAnimationFrame(frame);
+  draw(paused || stop > 0 ? 0 : dt * pace()); hud(); requestAnimationFrame(frame);
 }
 addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
 </script>
