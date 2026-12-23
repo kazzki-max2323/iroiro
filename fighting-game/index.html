@@ -118,7 +118,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>↓↙←＋P</kbd></dt><dd>風圧掌（近距離）</dd>
     <dt><kbd>→＋中P</kbd></dt><dd>中段の手刀</dd>
     <dt><kbd>↓↘→↓↘→＋P</kbd></dt><dd>大嵐弾（超必殺1）</dd>
-    <dt><kbd>L1</kbd></dt><dd>剛風撃。攻撃に耐える</dd>
+    <dt><kbd>L1</kbd></dt><dd>剛風撃。2発耐え、返せる</dd>
     <dt><kbd>↓↙←↓↙←＋P</kbd></dt><dd>天翔大旋風（2）</dd>
     <dt><kbd>中P＋中K</kbd><kbd>L2</kbd></dt><dd>受け流し。中に→→で疾走</dd>
     <dt><kbd>↓↘→↓↘→＋K</kbd></dt><dd>疾風怒濤（3）</dd>
@@ -244,7 +244,7 @@ const STOP = { shot: 9, melee: [9, 11, 13], launch: 20, ko: 40, parry: 11, impac
 // ドライブゲージ（6本）。使い切るとバーンアウトし、満タンに戻るまで技が使えずガードで削られる
 const DRIVE = { max: 6, regen: .35, burnRegen: .5, guardShot: .25, impactGuard: 1, parry: .5, parryHold: .5, parryGain: .75 };
 // ドライブインパクト：発生26F、発生前は2発まで耐える
-const IMPACT = { cost: 1, hit: 26 / 60, off: 29 / 60, end: 62 / 60, reach: 118, armor: 2, dmg: 9, crumple: 1.1, stun: 1.8, wall: 240 };
+const IMPACT = { cost: 1, hit: 26 / 60, off: 29 / 60, end: 62 / 60, reach: 118, armor: 2, dmg: 9, crumple: 1.1, stun: 1.8, splat: 1, wall: 240 };
 const PARRY = { perfect: .1, recover: .4 };
 const COUNTER = 1.2, PUNISH_THROW = 1.7;
 // think=判断の間隔, guard=ガード率, grab=投げる率, tech=投げ抜け率, read=下段・中段を見切る率, mix=下段や中段を混ぜる率, di=インパクトを返す率, dodge=回避率, aim=狙いのぶれ, hit=攻撃する確率, sp=必殺技を使う確率, sa=超必殺技を使う確率, dmg=与ダメージ倍率
@@ -256,7 +256,7 @@ const LEVELS = [
 
 // ---- 状態 ----
 let mode = 'title', modeT = 0, paused = false, level = LEVELS[1];
-let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], pops = [], stop = 0, veil = null, shake = 0, clock = 0;
+let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], pops = [], stop = 0, veil = null, slow = 0, zoom = 0, focus = { x: W / 2, y: G - 80 }, shake = 0, clock = 0;
 let fighters = [];
 const mouse = { x: W, y: G - 70 };
 
@@ -266,7 +266,7 @@ function fighter(id, x, face) {
     stun: 0, inv: 0, fall: false, flip: false, down: 0, roll: false, jug: 0, combo: 0, comboDmg: 0, comboShow: 0, scaleN: 0, run: 0, wall: 0, flash: 0, lean: 0,
     guard: false, brace: false, drive: DRIVE.max, burn: false, gwait: 0, block: 0, broken: 0,
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
-    sa: 0, cine: 0, blow: 0, tick: 0, scale: 1, imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
+    sa: 0, cine: 0, blow: 0, tick: 0, scale: 1, imp: 0, armor: 0, absorbed: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
     ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, sp: null, str: 0, od: 0, dash: 0, dashT: 0, noParry: false, rev: false, kara: 0, super: 0, su: 'wind', throw: 0, impact: 0, guard: false, parry: false },
     ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false, woke: false } };
 }
@@ -355,6 +355,8 @@ function spend(f, n) {
   if (f.drive > 0 || f.burn) return;
   f.burn = true; pop(f, '息切れ', '#d9c8de'); sfx.crash(); burst(f.x, f.y - 70, 18, '#a8e85c', 520, 8);
 }
+// 決まった瞬間のスロー。len=長さ（実時間の秒）
+function slowmo(len, x, y) { slow = Math.max(slow, len); focus = { x, y }; }
 // 技の出始めなら 1(カウンター)、空振りなどの硬直中なら 2(パニッシュカウンター)
 function exposed(f) {
   if (f.recover || f.atk >= f.move.to || f.imp >= IMPACT.off || f.grab >= GRAB.to) return 2;
@@ -380,7 +382,9 @@ function blocked(f, dmg, dir, kind, x, y) {
   if (f.hp <= 0) { f.guard = f.brace = false; endRound(); return true; }
   const room = dir > 0 ? WALL_R - f.x : f.x - WALL_L;
   if (impact && f.burn && room < IMPACT.wall) {            // バーンアウト中に壁際でインパクトを受けるとスタン
-    f.broken = f.stun = IMPACT.stun; f.block = f.lock = 0; f.guard = f.brace = false; shake = 13; pop(f, 'スタン', '#ffe08a'); sfx.crash();
+    f.broken = f.stun = IMPACT.stun; f.block = f.lock = 0; f.guard = f.brace = false; shake = 13; pop(f, 'スタン', '#ffe08a'); sfx.crash(); slowmo(.75, x, y);
+  } else if (impact && room < IMPACT.wall) {                // 画面端ではガードしても壁に叩きつけられ、追撃を受ける
+    spend(f, DRIVE.impactGuard); f.broken = f.stun = IMPACT.splat; f.vx = dir * 1500; f.block = f.lock = f.comboDmg = f.scaleN = f.jug = 0; f.guard = f.brace = false; shake = 16; pop(f, '壁やられ', '#ffe08a'); sfx.crash(); slowmo(.5, x, y);
   } else if (!f.burn) spend(f, impact ? DRIVE.impactGuard : kind === 'melee' ? move.drive : kind === 'big' ? SUPER.wind.drive : DRIVE.guardShot);
   return true;
 }
@@ -411,10 +415,15 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   if (su && foe.move === SUPER.final && kind === 'melee') { startCine(foe, f); return true; }
   if (f === P) dmg *= level.dmg;
   if (!su && f.armor > 0 && f.imp && f.imp < IMPACT.hit && !thrown && kind !== 'spike' && f.hp > dmg / 2) {   // アーマーで耐える
-    f.armor--; f.hp -= dmg / 2; stop = STOP.armor / 60; burst(x, y, 12, '#ff8fb0', 460, 7); sfx.clang(); return true;
+    f.armor--; f.absorbed++; f.hp -= dmg / 2; burst(x, y, 12, GALE[f.id][1], 460, 7); sfx.clang();
+    if (impact) {                                             // 剛風撃を剛風撃で受け止めた：そのまま打ち抜ける
+      stop = STOP.impact / 60; slowmo(.6, (f.x + foe.x) / 2, f.y - 80); shake = 16; pop(f, '返し！', '#fff06a'); sfx.crash(); rumble(true);
+      blast = { x, y, face: f.face, id: f.id, t: 0, soft: true };
+    } else { stop = STOP.armor / 60; slowmo(.12, f.x, f.y - 80); }
+    return true;
   }
   const open = kind === 'spike' ? 0 : thrown ? (f.open ? 2 : 0) : exposed(f);
-  if (open) { dmg *= thrown ? PUNISH_THROW : COUNTER; pop(f, open === 2 ? 'パニッシュカウンター' : 'カウンター', open === 2 ? '#ffb3c4' : '#ffe08a'); }
+  if (open) { dmg *= thrown ? PUNISH_THROW : COUNTER; pop(f, open === 2 ? 'パニッシュカウンター' : f.imp && f.armor <= 0 ? '構え崩し' : 'カウンター', open === 2 ? '#ffb3c4' : '#ffe08a'); }
   const linked = f.stun > 0, move = foe.move, tick = kind === 'melee' && move.ticks && foe.tick < move.ticks;   // tick=連続ヒットの途中
   if (!linked) f.combo = f.comboDmg = f.scaleN = f.jug = 0;
   else if (!(kind === 'melee' && move.ticks && foe.tick > 1)) f.scaleN++;
@@ -426,7 +435,7 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   gain(f, dmg * SA.hurt);
   f.flash = .12; clearMoves(f); f.ctl.melee = f.lock = 0;
   const boost = kind === 'melee' ? foe.boost : 0; f.down = 0; f.flip = false;
-  const ko = f.hp <= 0, crumple = impact && !ko && !wasAir;
+  const ko = f.hp <= 0, crumple = impact && !ko && !wasAir && (foe.absorbed > 0 || open > 0);   // 攻撃に耐えてから当てるか、隙に当てると崩れ落ちる
   const heavy = !crumple && (thrown || impact || kind === 'big' || ko || f.combo >= COMBO_MAX);
   if (crumple) { f.stun = f.broken = IMPACT.crumple; f.vx = dir * 160; }   // その場に崩れて追撃できる
   else {
@@ -443,7 +452,7 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   stop = (ko ? STOP.ko : crumple ? STOP.impact : tick ? STOP.tick : heavy ? STOP.launch : kind !== 'melee' ? STOP.shot : STOP.melee[foe.power]) / 60 + open * 3 / 60;
   shake = heavy || crumple ? 13 : 6;
   burst(x, y, heavy || crumple ? 20 : 11, crumple ? '#ff8fb0' : '#fff3c4', 480, 8); sfx.hit(); rumble(heavy || crumple);
-  if (impact) { blast = { x, y, face: dir, id: foe.id, t: 0, soft: false }; shake = 20; sfx.crash(); tone('sine', 120, 32, .5, .5); }
+  if (impact) { slowmo(crumple ? .75 : .3, x, y); blast = { x, y, face: dir, id: foe.id, t: 0, soft: false }; shake = 20; sfx.crash(); tone('sine', 120, 32, .5, .5); }
   if (ko) endRound();
   return true;
 }
@@ -525,7 +534,7 @@ function step(f, foe, dt) {
     if (c.jump > 0 && f.coyote > 0 && !f.leap && !f.atk) { f.pre = .001; f.preDir = 0; c.jump = f.coyote = 0; }
     if (f.ground && !f.pre && !f.atk && !f.burn) {
       if (c.impact > 0 && f.drive >= IMPACT.cost) {
-        f.imp = .001; f.armor = IMPACT.armor; f.struck = new Set(); c.impact = c.throw = c.melee = c.shoot = 0; spend(f, IMPACT.cost);
+        f.imp = .001; f.armor = IMPACT.armor; f.absorbed = 0; f.struck = new Set(); c.impact = c.throw = c.melee = c.shoot = 0; spend(f, IMPACT.cost);
         tone('sawtooth', 90, 240, .4, .12); noise(300, .4, .5);
       } else if (c.parry && !c.noParry && !f.sprint && f.drive > DRIVE.parry) { f.parry = .001; f.parryOk = false; spend(f, DRIVE.parry); tone('sine', 700, 1100, .1, .08); }
     }
@@ -572,7 +581,7 @@ function step(f, foe, dt) {
     f.imp += dt;
     if (f.imp >= IMPACT.hit && f.imp - dt < IMPACT.hit) { shake = Math.max(shake, 7); noise(700, .3, .7); burst(f.x + f.face * 60, f.y - 6, 10, '#e9c9c0', 360, 9); }
     f.vx = f.imp > .2 && f.imp < IMPACT.off ? f.face * 430 : 0;
-    if (f.imp > IMPACT.hit && f.imp < IMPACT.off) impactHits(f, foe);
+    if (f.imp > IMPACT.hit && f.imp < IMPACT.off && !impactClash(f, foe)) impactHits(f, foe);
     if (f.imp > IMPACT.end) f.imp = f.armor = 0;
   }
   if (f.grab) {
@@ -713,6 +722,13 @@ function swingHits(f, foe) {
     f.struck.add(o); burst(clamp(f.x + f.face * 60, o.x, o.x + o.w), clamp(f.y - 60, o.y, o.y + o.h), 6, '#ffe6b8', 300, 5);
     hurtBlock(o, 8 + f.power * 6);
   }
+}
+// ほぼ同時に打ち合ったら相殺。後出しなら受け止めて返せる（damage のアーマー処理）
+function impactClash(f, foe) {
+  if (!foe.imp || foe.imp < IMPACT.hit - 1.5 / 60 || foe.imp > IMPACT.off || Math.abs(foe.x - f.x) > IMPACT.reach + HW || f.struck.has(foe) || foe.struck.has(f)) return false;
+  const x = (f.x + foe.x) / 2, y = f.y - 78;
+  for (const [a, b] of [[f, foe], [foe, f]]) { a.imp = a.armor = 0; a.recover = .3; a.vx = -a.face * 620; a.struck.add(b); }
+  blast = { x, y, face: f.face, id: f.id, t: 0, soft: true }; stop = STOP.impact / 60; slowmo(.35, x, y); shake = 14; pop(f, '相殺', '#fff0c0'); sfx.clang(); sfx.crash(); rumble(true); return true;
 }
 function impactHits(f, foe) {
   const x0 = Math.min(f.x, f.x + f.face * IMPACT.reach), x1 = Math.max(f.x, f.x + f.face * IMPACT.reach);
@@ -856,7 +872,7 @@ function newRound() {
     const { wins, sa } = f; Object.assign(f, fighter(i, i ? W - 430 : 430, i ? -1 : 1), { wins, sa });
   }
   held.l = held.r = false;
-  blocks = STAGES[round % STAGES.length](); shots = []; bits = []; pops = []; timer = ROUND_TIME; stop = 0; veil = blast = null;
+  blocks = STAGES[round % STAGES.length](); shots = []; bits = []; pops = []; timer = ROUND_TIME; stop = slow = 0; veil = blast = null;
   setMode('intro'); call(P.wins === 1 && E.wins === 1 ? '最終戦' : `第${round + 1}戦`); sfx.drum();
 }
 function startMatch() {
@@ -896,6 +912,7 @@ function setPause(on) {
 function update(dt) {
   if (stop > 0) { stop -= dt; return; }
   veil = P.cine ? P : E.cine ? E : null;                     // 攻撃が当たった瞬間は全部止める
+  if (slow > 0) { slow -= dt; dt *= .24; }                    // スロー中は世界全体が遅くなる
   shake = Math.max(0, shake - dt * 45);
   clock += dt; modeT += dt;
   for (const b of blocks) b.shake = Math.max(0, b.shake - dt);
@@ -1386,7 +1403,10 @@ function drawGale(f, front) {
       g.globalAlpha = Math.min(1, p * 2) * q; g.strokeStyle = cols[i % 3]; g.lineWidth = 5 + p * 10; g.beginPath();
       for (let k = 0; k <= 8; k++) { const a = a0 - k * .13, rr = R * (1 + k * .06); g.lineTo(hx + Math.cos(a) * rr, hy + Math.sin(a) * rr * .72); } g.stroke();
     }
-    if (front) { const r = 9 + q * 17 + Math.sin(clock * 50) * 3; g.globalAlpha = 1; g.fillStyle = cols[1]; g.beginPath(); g.arc(hx, hy, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, r * .58, 0, 7); g.fill(); }
+    if (front) for (let i = 0; i < IMPACT.armor; i++) {      // あと何発耐えられるか
+      const x = -12 + i * 24, y = -158, on = i < f.armor; g.globalAlpha = 1; shape(g, '#2b1230', [[x, y - 13], [x + 11, y], [x, y + 13], [x - 11, y]]); shape(g, on ? cols[2] : '#6b4a6e', [[x, y - 8], [x + 6, y], [x, y + 8], [x - 6, y]]);
+    }
+    if (front) { g.globalAlpha = 1; const r = 9 + q * 17 + Math.sin(clock * 50) * 3; g.globalAlpha = 1; g.fillStyle = cols[1]; g.beginPath(); g.arc(hx, hy, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, r * .58, 0, 7); g.fill(); }
   } else if (after < .3) {
     const t = after / .3, e = 1 - (1 - t) ** 3;
     if (front) {
@@ -1441,6 +1461,11 @@ function draw(dt) {
   if (shake > 0 && stop <= 0 && !calm)      // 画面の揺れは停止が解けてから
     ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
   for (const b of blocks) if (b.type !== 'spike') drawBlock(b);
+  if (!calm) {
+    zoom += ((slow > 0 ? 1 : 0) - zoom) * Math.min(1, dt * (slow > 0 ? 16 : 7));
+    const k = zoom < .01 ? '' : `scale(${(1 + zoom * .16).toFixed(3)})`;
+    if (cv.style.transform !== k) { cv.style.transform = k; if (k) cv.style.transformOrigin = `${view.x + focus.x * view.s}px ${view.y + focus.y * view.s}px`; }
+  }
   const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
   if (veil) { ctx.fillStyle = veil.cine ? '#1a0a2499' : '#1a0a24d0'; ctx.fillRect(-W, -H, W * 3, H * 3); }
   if (veil?.move.su && !veil.cine) {                                  // 発動の瞬間：集中線と技名
