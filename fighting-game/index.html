@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>夕焼け決闘</title>
-<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、マウスホイールを上に回すかサイドボタンでジャンプ、左クリックで刀、右クリックで手裏剣。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
+<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、マウスホイールを上に回すかサイドボタンでジャンプ、左クリックで刀、右クリックで手裏剣。ゲームコントローラーにも対応。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -86,12 +86,19 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 <div class="panel" id="title"><div>
   <h1>夕焼け決闘</h1>
   <p>神社の境内で青鬼と一騎打ち。2本先取で勝ち。</p>
-  <dl>
+  <dl id="mouseHelp">
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
     <dt><kbd>ホイール上</kbd></dt><dd>ジャンプ。サイドボタンでも跳べる</dd>
     <dt><kbd>左クリック</kbd></dt><dd>刀で近接攻撃。手裏剣も弾ける</dd>
     <dt><kbd>右クリック</kbd></dt><dd>カーソルの方向へ手裏剣</dd>
   </dl>
+  <dl id="padHelp" hidden>
+    <dt><kbd>左スティック</kbd></dt><dd>左右に移動</dd>
+    <dt><kbd>下ボタン</kbd></dt><dd>ジャンプ</dd>
+    <dt><kbd>左ボタン</kbd></dt><dd>刀で近接攻撃</dd>
+    <dt><kbd>右ボタン</kbd></dt><dd>手裏剣。自動で狙う</dd>
+  </dl>
+  <p id="padNote">コントローラーは、つないでボタンを押すと使える。</p>
   <fieldset><legend>青鬼の強さ</legend>
     <label><input type="radio" name="lv" id="lv0" value="0">よわい</label>
     <label><input type="radio" name="lv" id="lv1" value="1" checked>ふつう</label>
@@ -245,7 +252,7 @@ function damage(f, dmg, dir, melee, x, y) {
   f.vx = dir * (heavy ? 620 : melee ? 230 : 160);
   if (heavy) { f.vy = -430; f.ground = false; f.inv = .95; f.chain = 0; }
   stop = heavy ? .11 : .05; shake = heavy ? 13 : 6;
-  burst(x, y, heavy ? 20 : 11, '#fff3c4', 480, 8); sfx.hit();
+  burst(x, y, heavy ? 20 : 11, '#fff3c4', 480, 8); sfx.hit(); rumble(heavy);
   if (f.hp <= 0) endRound();
   return true;
 }
@@ -445,7 +452,7 @@ function update(dt) {
   if (mode === 'intro' && modeT > 1.1) { setMode('fight'); call('はじめ！'); sfx.drum(); }
   if (mode === 'fight') {
     if (modeT > .7 && $('call').textContent) call('');
-    P.ctl.l = held.l; P.ctl.r = held.r;
+    P.ctl.l = held.l || stick.l; P.ctl.r = held.r || stick.r;
     think(E, P, dt);
     if ((timer -= dt) <= 0) { timer = 0; endRound(); }
   }
@@ -492,6 +499,58 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
   e.preventDefault();
   if (type === 'mousedown' && !paused) press('jump');
 });
+// コントローラー。左手は移動だけ、ジャンプと攻撃はすべて右手側
+const stick = { l: false, r: false };
+const pads = { on: false, index: -1, prev: null };
+const PAD_ACT = { 0: 'jump', 2: 'melee', 5: 'melee', 1: 'shoot', 3: 'shoot', 7: 'shoot' };
+function padHelp(on) { $('padHelp').hidden = !on; $('mouseHelp').hidden = on; }
+function rumble(heavy) {
+  if (!pads.on) return;
+  try { navigator.getGamepads()[pads.index]?.vibrationActuator?.playEffect('dual-rumble', { duration: heavy ? 180 : 80, strongMagnitude: heavy ? .8 : .35, weakMagnitude: .4 })?.catch(() => {}); } catch {}
+}
+function pollPad() {
+  let list;
+  try { list = [...navigator.getGamepads()].filter(Boolean); }
+  catch { $('padNote').textContent = 'この画面ではコントローラーを使えない。'; return; }
+  const down = g => g.buttons.map(b => b.pressed || b.value > .4);
+  const g = list.find(p => down(p).some(Boolean)) ?? list.find(p => p.index === pads.index) ?? list[0];
+  if (!g) {
+    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
+    return;
+  }
+  const now = down(g), x = g.axes[0] || 0;
+  now.L = x < -.35 || !!now[14]; now.R = x > .35 || !!now[15];
+  now.U = (g.axes[1] || 0) < -.6 || !!now[12]; now.D = (g.axes[1] || 0) > .6 || !!now[13];
+  // つながった瞬間に押されていたボタンは操作に数えない
+  if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
+  const hit = k => now[k] && !pads.prev[k];
+  stick.l = now.L; stick.r = now.R;
+  if (playing() && hit(9)) setPause(!paused);
+  else if (playing() && !paused) {
+    for (const k in PAD_ACT) if (hit(k)) {
+      if (PAD_ACT[k] === 'shoot') {            // 右スティックを倒していればその方向、なければ相手へ
+        const ax = g.axes[2] || 0, ay = g.axes[3] || 0;
+        P.ctl.ang = g.mapping === 'standard' && Math.hypot(ax, ay) > .5 ? Math.atan2(ay, ax) : null;
+      }
+      press(PAD_ACT[k]);
+    }
+  } else padMenu(hit);
+  pads.prev = now;
+}
+function padMenu(hit) {
+  const panel = ['title', 'pause', 'result'].map($).find(p => !p.hidden);
+  if (!panel) return;
+  const btns = [...panel.querySelectorAll('button')], at = Math.max(0, btns.indexOf(document.activeElement));
+  const side = (hit('R') ? 1 : 0) - (hit('L') ? 1 : 0), move = (hit('D') ? 1 : 0) - (hit('U') ? 1 : 0);
+  if (side && panel.id === 'title') {
+    const lv = [...document.querySelectorAll('[name=lv]')];
+    lv[clamp(lv.findIndex(r => r.checked) + side, 0, 2)].checked = true;
+  }
+  if (move) btns[clamp(at + move, 0, btns.length - 1)].focus();
+  if (hit(0) || (panel.id === 'title' && hit(9))) btns[at].click();
+}
+// 音はクリックかキー入力があるまで鳴らせないブラウザがある
+for (const t of ['pointerdown', 'keydown']) addEventListener(t, () => ac?.resume());
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => setPause(true));
 document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
@@ -756,6 +815,7 @@ try { const v = localStorage.getItem('duel-level'); if (LEVELS[v]) $('lv' + v).c
 const STEP = 1 / 120; let last = 0, acc = 0;
 function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  pollPad();
   if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
   draw(paused ? 0 : dt); hud(); requestAnimationFrame(frame);
 }
