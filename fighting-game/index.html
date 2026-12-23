@@ -545,7 +545,7 @@ addEventListener('wheel', e => {
   if (!playing() || paused) return;
   e.preventDefault();
   if (e.deltaY >= 0 || held.mid) return;     // 押し込み中の空回りでは跳ばない
-  if (e.timeStamp - wheelAt > 130) press('jump');
+  if (e.timeStamp - wheelAt > 250) press('jump');
   wheelAt = e.timeStamp;
 }, { passive: false });
 // サイドボタンでもジャンプ。ブラウザの「戻る・進む」は止める
