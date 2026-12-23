@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>夕焼け決闘</title>
-<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、スペースでジャンプ、左クリックで刀、右クリックで手裏剣。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
+<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、マウスホイールを上に回すかサイドボタンでジャンプ、左クリックで刀、右クリックで手裏剣。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -88,7 +88,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
   <p>神社の境内で青鬼と一騎打ち。2本先取で勝ち。</p>
   <dl>
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
-    <dt><kbd>スペース</kbd></dt><dd>ジャンプ</dd>
+    <dt><kbd>ホイール上</kbd></dt><dd>ジャンプ。サイドボタンでも跳べる</dd>
     <dt><kbd>左クリック</kbd></dt><dd>刀で近接攻撃。手裏剣も弾ける</dd>
     <dt><kbd>右クリック</kbd></dt><dd>カーソルの方向へ手裏剣</dd>
   </dl>
@@ -459,16 +459,13 @@ const held = { l: false, r: false };
 const KEYS = { KeyA: 'l', KeyD: 'r' };
 const press = k => { P.ctl[k] = .16; };
 addEventListener('keydown', e => {
-  const playing = document.body.classList.contains('play');
-  if (!playing) return;
+  if (!playing()) return;
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { setPause(!paused); e.preventDefault(); return; }
   if (paused) return;
   if (KEYS[e.code]) held[KEYS[e.code]] = true;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press('jump'); }
 });
 addEventListener('keyup', e => {
   if (KEYS[e.code]) held[KEYS[e.code]] = false;
-  if (e.code === 'Space' && document.body.classList.contains('play') && !paused) e.preventDefault();
 });
 const track = e => { mouse.x = (e.clientX - view.x) / view.s; mouse.y = (e.clientY - view.y) / view.s; };
 addEventListener('pointermove', track);
@@ -478,6 +475,22 @@ cv.addEventListener('mousedown', e => {
   if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {      // Mac の control+クリックも右クリック扱い
     P.ctl.ang = Math.atan2(mouse.y - (P.y - 78), mouse.x - P.x); press('shoot');
   } else if (e.button === 0) press('melee');
+});
+// ジャンプ：ホイール上。ひと弾きで何段も届くので、間が空くまでは同じ1回とみなす
+const playing = () => document.body.classList.contains('play');
+let wheelAt = -1e9;
+addEventListener('wheel', e => {
+  if (!playing() || paused) return;
+  e.preventDefault();
+  if (e.deltaY >= 0) return;
+  if (e.timeStamp - wheelAt > 130) press('jump');
+  wheelAt = e.timeStamp;
+}, { passive: false });
+// サイドボタンでもジャンプ。ブラウザの「戻る・進む」は止める
+for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, e => {
+  if (e.button < 3 || !playing()) return;
+  e.preventDefault();
+  if (type === 'mousedown' && !paused) press('jump');
 });
 addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('blur', () => setPause(true));
