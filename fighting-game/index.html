@@ -376,6 +376,7 @@ function blocked(f, dmg, dir, kind, x, y) {
   if (kind === 'melee' && !move.ticks) foe.vx = -dir * 260;
   stop = (impact ? STOP.impact : kind === 'melee' ? move.ticks ? STOP.tick : STOP.melee[foe.power] : STOP.shot) / 60;
   burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang(); if (f === P) rumble(impact);
+  if (impact) { blast = { x, y, face: dir, id: foe.id, t: 0, soft: true }; shake = 10; }
   if (f.hp <= 0) { f.guard = f.brace = false; endRound(); return true; }
   const room = dir > 0 ? WALL_R - f.x : f.x - WALL_L;
   if (impact && f.burn && room < IMPACT.wall) {            // バーンアウト中に壁際でインパクトを受けるとスタン
@@ -442,6 +443,7 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
   stop = (ko ? STOP.ko : crumple ? STOP.impact : tick ? STOP.tick : heavy ? STOP.launch : kind !== 'melee' ? STOP.shot : STOP.melee[foe.power]) / 60 + open * 3 / 60;
   shake = heavy || crumple ? 13 : 6;
   burst(x, y, heavy || crumple ? 20 : 11, crumple ? '#ff8fb0' : '#fff3c4', 480, 8); sfx.hit(); rumble(heavy || crumple);
+  if (impact) { blast = { x, y, face: dir, id: foe.id, t: 0, soft: false }; shake = 20; sfx.crash(); tone('sine', 120, 32, .5, .5); }
   if (ko) endRound();
   return true;
 }
@@ -566,6 +568,7 @@ function step(f, foe, dt) {
   }
   if (f.imp) {
     f.imp += dt;
+    if (f.imp >= IMPACT.hit && f.imp - dt < IMPACT.hit) { shake = Math.max(shake, 7); noise(700, .3, .7); burst(f.x + f.face * 60, f.y - 6, 10, '#e9c9c0', 360, 9); }
     f.vx = f.imp > .2 && f.imp < IMPACT.off ? f.face * 430 : 0;
     if (f.imp > IMPACT.hit && f.imp < IMPACT.off) impactHits(f, foe);
     if (f.imp > IMPACT.end) f.imp = f.armor = 0;
@@ -851,7 +854,7 @@ function newRound() {
     const { wins, sa } = f; Object.assign(f, fighter(i, i ? W - 430 : 430, i ? -1 : 1), { wins, sa });
   }
   held.l = held.r = false;
-  blocks = STAGES[round % STAGES.length](); shots = []; bits = []; pops = []; timer = ROUND_TIME; stop = 0; veil = null;
+  blocks = STAGES[round % STAGES.length](); shots = []; bits = []; pops = []; timer = ROUND_TIME; stop = 0; veil = blast = null;
   setMode('intro'); call(P.wins === 1 && E.wins === 1 ? '最終戦' : `第${round + 1}戦`); sfx.drum();
 }
 function startMatch() {
@@ -1211,10 +1214,6 @@ function drawFighter(f) {
 
   // 停止中は当たった側だけが小刻みに震える
   const jolt = stop > 0 && !calm && (f.flash > 0 || f.block > 0) ? (Math.floor(performance.now() / 33) % 2 ? 5 : -5) : 0;
-  if (f.imp && f.imp < IMPACT.off + .1) {                    // インパクトの墨しぶき
-    const q = Math.min(1, f.imp / IMPACT.hit);
-    for (let i = 0; i < 9; i++) { const a = i * .7 + clock * 3, d = 26 + q * 40 + Math.sin(i * 5 + clock * 20) * 9; g.fillStyle = (oni ? ['#ff5a2e', '#ffc04a', '#fff0c0'] : ['#1fae7a', '#a6f5cf', '#fffaf2'])[i % 3]; g.beginPath(); g.arc(f.x + Math.cos(a) * d, f.y - 62 + Math.sin(a) * d, 7 + q * 9, 0, 7); g.fill(); }
-  }
   g.save(); g.translate(f.x + jolt, f.y); g.scale(f.face * k, k);
   const dead = f.hp <= 0, moving = Math.abs(f.vx) > 40 && f.ground && f.stun <= 0;
   if (dead) { g.translate(0, f.ground ? -10 : -30); g.rotate(-1.45); g.translate(0, 30); }
@@ -1255,7 +1254,7 @@ function drawFighter(f) {
   }
   if (f.grab) { const q = f.grab < .2 ? 1 : .55; off = [44 * q, sh + 12]; hand[0] = 34 * q; hand[1] = sh + 22; ang = -1.2; A = [26, 0]; B = [-20, 0]; }
   if (f.hold) { const q = clamp((f.hold - GRAB.tech) / (GRAB.toss - GRAB.tech), 0, 1) * 1.6; off = [Math.cos(q) * 42, sh + 10 - Math.sin(q) * 44]; hand[0] = Math.cos(q) * 36 + 6; hand[1] = sh + 16 - Math.sin(q) * 44; ang = -1.2 - q * .5; A = [20, 0]; B = [-20, 0]; }
-  if (f.imp) { const q = clamp((f.imp - IMPACT.hit + .06) / .08, 0, 1); ang = -2.7 + q * 3; hand[0] = -8 + q * 48; hand[1] = sh - 8 + q * 22; off = [-24 + q * 10, sh + 14]; A = [16 + q * 20, 0]; B = [-26, 0]; }
+  if (f.imp) { const q = clamp((f.imp - IMPACT.hit + .06) / .08, 0, 1); ang = -2.7 + q * 3; hand[0] = -18 + q * 74; hand[1] = sh - 6 + q * 14; off = [24 - q * 40, sh + 12 + q * 6]; A = [20 + q * 20, 0]; B = [-26 - q * 10, 0]; g.rotate(-.16 + q * .34); if (!oni) punching = q; }
   if (f.pre) { g.translate(0, 6); g.scale(1.06, .9); }
   if (f.brace || f.parry) { ang = -1.5 - f.block; hand[0] = 27 - f.block * 40; hand[1] = sh + (oni ? 32 : 6); off = [25, sh + (oni ? 24 : 20)]; A = [20, 0]; B = [-20, 0]; }
   if (f.atk && (m.sp === 'shot' || m.sp === 'wind' || m.sp === 'palm') && !oni) { const q = sw * back; off = [15 + q * 30, sh + 24 - q * 8]; }
@@ -1360,6 +1359,68 @@ function drawGust(f, front) {
   }
   g.restore();
 }
+// 剛風撃：ためている間は拳へ風（青鬼は炎）が渦を巻いて集まり、打つ瞬間に衝撃波が前へ抜ける
+const GALE = [['#0f7f5c', '#4fd6a0', '#d8ffe9'], ['#c2321c', '#ff8a3c', '#ffe9a0']];
+let blast = null;                                            // 当たった瞬間の演出 { x, y, face, id, t, soft }
+function drawGale(f, front) {
+  if (!f.imp || f.hp <= 0) return;
+  const g = ctx, cols = GALE[f.id], q = Math.min(1, f.imp / IMPACT.hit), after = f.imp - IMPACT.hit;
+  g.save(); g.translate(f.x, f.y); g.scale(f.face, 1); g.lineCap = 'round';
+  if (after < 0) {
+    const hx = -14 - q * 8, hy = -92;                        // 引いた拳
+    if (!front) {
+      g.globalAlpha = .5 + q * .35; g.fillStyle = cols[0]; g.beginPath();   // 体から立ちのぼる気
+      for (let i = 0; i <= 16; i++) { const a = Math.PI + i * Math.PI / 16, r = (i % 2 ? 70 : 108 + Math.sin(clock * 26 + i * 2) * 18) * (.6 + q * .55); g.lineTo(Math.cos(a) * r * .8, -44 + Math.sin(a) * r * 1.25); }
+      g.quadraticCurveTo(44, 8, 0, 6); g.quadraticCurveTo(-44, 8, -58, -44); g.fill();
+      g.globalAlpha = q; g.strokeStyle = cols[1]; g.lineWidth = 5; g.beginPath(); g.ellipse(0, 2, 40 + (1 - clock * 2.4 % 1) * 70, 9, 0, 0, 7); g.stroke();   // 足元へ吸い込まれる輪
+    }
+    for (let i = 0; i < 9; i++) if ((i % 2 === 0) === front) {               // 渦
+      const p = (clock * 2.1 + i / 9) % 1, R = 200 * (1 - p) + 14, a0 = i * 2.4 + p * 4.2;
+      g.globalAlpha = Math.min(1, p * 2) * q; g.strokeStyle = cols[i % 3]; g.lineWidth = 5 + p * 10; g.beginPath();
+      for (let k = 0; k <= 8; k++) { const a = a0 - k * .13, rr = R * (1 + k * .06); g.lineTo(hx + Math.cos(a) * rr, hy + Math.sin(a) * rr * .72); } g.stroke();
+    }
+    if (front) { const r = 9 + q * 17 + Math.sin(clock * 50) * 3; g.globalAlpha = 1; g.fillStyle = cols[1]; g.beginPath(); g.arc(hx, hy, r, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(hx, hy, r * .58, 0, 7); g.fill(); }
+  } else if (after < .3) {
+    const t = after / .3, e = 1 - (1 - t) ** 3;
+    if (front) {
+      g.globalAlpha = 1 - t;
+      for (const [c, k] of [[cols[0], 1], [cols[1], .74], ['#fff', .42]]) {  // 前へ突き抜ける槍のような風圧
+        const L = 70 + 190 * e, h = 62 * k * (1 - t * .5); g.fillStyle = c; g.beginPath(); g.moveTo(26, -80); g.quadraticCurveTo(60, -80 - h, 80 + L * k, -80 - h * .25); g.lineTo(96 + L * k * 1.12, -78); g.lineTo(80 + L * k, -80 + h * .25); g.quadraticCurveTo(60, -80 + h, 26, -80); g.fill();
+      }
+      for (const n of [0, 1, 2]) { g.strokeStyle = n % 2 ? cols[1] : '#fff'; g.lineWidth = 9 * (1 - t) + 1; g.beginPath(); g.ellipse(64 + n * 46 + e * 50, -80, 9 + e * 14, 26 + n * 15 + e * 34, 0, 0, 7); g.stroke(); }
+    } else for (let i = 0; i < 7; i++) {                                     // 踏み込みの残像
+      g.globalAlpha = (1 - t) * .8; g.strokeStyle = cols[i % 3]; g.lineWidth = 10 - i % 3 * 3; g.beginPath(); g.moveTo(-10, -12 - i * 17); g.lineTo(-70 - (i * 47) % 90, -12 - i * 17); g.stroke();
+    }
+  }
+  g.restore();
+}
+function drawBlast(front, dt) {
+  if (!blast) return;
+  const b = blast, g = ctx, cols = GALE[b.id], T = b.soft ? .34 : .62, t = b.t / T;
+  if (front && (b.t += dt) > T) { blast = null; return; }
+  if (t >= 1) return;
+  const e = 1 - (1 - t) ** 4, k = b.soft ? .6 : 1;
+  g.save();
+  if (!front) {
+    g.globalAlpha = (1 - t ** 3) * (b.soft ? .45 : .86); g.fillStyle = '#1a0a24'; g.fillRect(-W, -H, W * 3, H * 3);
+    g.translate(b.x, b.y);
+    if (!b.soft) for (let i = 0; i < 22; i++) {                              // 集中線
+      const a = i * Math.PI / 11 + (i * 7 % 5) * .05, r0 = 110 + (i * 53 % 90) + e * 130; g.save(); g.rotate(a); g.globalAlpha = 1 - t; shape(g, cols[i % 3], [[r0, -1], [1100, -8 - i % 4 * 6], [1100, 8 + i % 4 * 6], [r0, 1]]); g.restore();
+    }
+    g.globalAlpha = 1 - t; g.rotate(b.face * -.12);
+    for (const [c, m] of [[cols[0], 1], [cols[1], .7], ['#fff', .38]]) {     // 裂けるような閃光
+      g.fillStyle = c; g.beginPath(); for (let i = 0; i < 20; i++) { const a = i * Math.PI / 10, r = (i % 2 ? 46 : 150 + i * 67 % 90) * m * k * (.6 + e * .7); g.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r * .85); } g.fill();
+    }
+  } else {
+    g.translate(b.x, b.y); g.globalAlpha = 1 - t;
+    for (const n of [0, 1]) { g.strokeStyle = n ? cols[1] : '#fff'; g.lineWidth = (n ? 12 : 20) * (1 - t) + 1; g.beginPath(); g.ellipse(0, 0, (60 + e * (210 + n * 90)) * k, (50 + e * (130 + n * 60)) * k, 0, 0, 7); g.stroke(); }
+    for (let i = 0; i < 12; i++) {                                           // 吹き飛ぶ三日月形の刃
+      const a = i * .52 + .2, d = (50 + e * (170 + i * 41 % 130)) * k; g.save(); g.translate(Math.cos(a) * d + b.face * e * 60, Math.sin(a) * d * .75); g.rotate(a + e * 2); g.fillStyle = cols[1 + i % 2];
+      g.beginPath(); g.moveTo(0, -17); g.quadraticCurveTo(18, 0, 0, 17); g.quadraticCurveTo(7, 0, 0, -17); g.fill(); g.restore();
+    }
+  }
+  g.restore();
+}
 function star(x, y, r, rot, col) {
   ctx.fillStyle = col; ctx.beginPath();
   for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
@@ -1382,11 +1443,13 @@ function draw(dt) {
     ctx.font = '400 76px "Dela Gothic One",sans-serif'; ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.lineWidth = 18; ctx.strokeStyle = '#2b1230';
     const x = W / 2 + (1 - Math.min(1, t * 5)) * -260, name = veil.move.name[veil.id]; ctx.strokeText(name, x, 262); ctx.fillStyle = '#fffaf2'; ctx.fillText(name, x, 262);
   }
+  drawBlast(false, 0);
   for (const f of fighters) if (f.sprint > 0) for (let i = 1; i < 6; i++) {   // 疾走の残像
     ctx.globalAlpha = .5 - i * .08; ctx.strokeStyle = f.id ? '#ffc04a' : '#a6f5cf'; ctx.lineWidth = 8 - i; ctx.lineCap = 'round'; const y = f.y - 8 - i * 19;
     ctx.beginPath(); ctx.moveTo(f.x - f.face * 12, y); ctx.lineTo(f.x - f.face * (70 + (i * 53 + clock * 500) % 80), y); ctx.stroke(); ctx.globalAlpha = 1;
   }
-  for (const f of [front === P ? E : P, front]) { drawGust(f, false); drawFighter(f); drawGust(f, true); }
+  for (const f of [front === P ? E : P, front]) { drawGust(f, false); drawGale(f, false); drawFighter(f); drawGale(f, true); drawGust(f, true); }
+  drawBlast(true, paused ? 0 : dt);
   for (const b of blocks) if (b.type === 'spike') drawBlock(b);
   for (const s of shots) {
     const a = Math.atan2(s.vy, s.vx), mine = s.own === P, [out, mid] = mine ? ['#1fae7a', '#a6f5cf'] : ['#ff5a2e', '#ffc04a'], w = Math.sin(s.t * 40) * 2;
