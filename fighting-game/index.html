@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>夕焼け決闘</title>
-<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、マウスホイールを上に回すかサイドボタンでジャンプ、左クリックで刀、右クリックで手裏剣、ホイールクリックで投げ、相手と反対へ移動でガード。ゲームコントローラーにも対応。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
+<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。素手の格闘家ハヤテを操作して、CPUの青鬼と2本先取で勝負する。ゲームコントローラー向けで、弱・中・強の突きと蹴り、風弾、投げ、しゃがみ、ガード、パリィ、ドライブインパクトがある。岩・木箱・足場・竹槍の障害物つき。2D fighting game, versus CPU.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
@@ -32,8 +32,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crossh
 .wins,.ammo{display:flex;gap:5px}
 .wins b{width:15px;height:15px;border-radius:50%;border:3px solid var(--ink);background:#2b123066}
 .wins b.on{background:#ffe08a}
-.ammo b{width:15px;height:15px;background:#2b123077;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
-.ammo b.on{background:#fff}
+.ammo b{width:13px;height:13px;border-radius:50%;background:#2b123077}
+.ammo b.on{background:#4fd6a0;box-shadow:inset 0 0 0 3px #fff}
 #time{font:400 34px/46px var(--disp);width:72px;text-align:center;background:var(--ink);color:var(--paper);border-radius:6px}
 .tools{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px}
 button{font:700 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer}
@@ -76,7 +76,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 
 <div class="hud" id="hud" hidden>
   <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div><div class="gauge drive" id="q0"><i id="s0"></i></div>
-    <div class="info"><span>剣士</span><span class="wins" id="w0"></span><span class="ammo" id="a0"></span></div></div>
+    <div class="info"><span>ハヤテ</span><span class="wins" id="w0"></span><span class="ammo" id="a0"></span></div></div>
   <div id="time">60</div>
   <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div><div class="gauge drive" id="q1"><i id="s1"></i></div>
     <div class="info"><span>青鬼</span><span class="wins" id="w1"></span><span class="ammo" id="a1"></span></div></div>
@@ -85,27 +85,27 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 
 <div class="pad">
   <div><button data-k="l">左</button><button data-k="r">右</button></div>
-  <div class="acts"><button data-k="throw">投げ</button><button data-k="jump">跳ぶ</button><button data-k="shoot">手裏剣</button><button data-k="melee">斬る</button></div>
+  <div class="acts"><button data-k="throw">投げ</button><button data-k="jump">跳ぶ</button><button data-k="shoot">風弾</button><button data-k="melee">攻撃</button></div>
 </div>
 <div class="tools"><button id="mute">音 オン</button><button id="pauseBtn" hidden>一時停止</button></div>
 
 <div class="panel" id="title"><div>
   <h1>夕焼け決闘</h1>
-  <p>神社の境内で青鬼と一騎打ち。2本先取で勝ち。</p>
+  <p>素手の格闘家ハヤテで青鬼に挑む。2本先取で勝ち。</p>
   <dl id="mouseHelp">
     <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
     <dt><kbd>ホイール上</kbd></dt><dd>ジャンプ（サイドボタンも可）</dd>
-    <dt><kbd>左クリック</kbd></dt><dd>刀。続けて押すと弱→中→強</dd>
-    <dt><kbd>右クリック</kbd></dt><dd>カーソルの方向へ手裏剣</dd>
+    <dt><kbd>左クリック</kbd></dt><dd>攻撃。続けて押すと弱→中→強</dd>
+    <dt><kbd>右クリック</kbd></dt><dd>カーソルの方向へ風弾</dd>
     <dt><kbd>ホイールクリック</kbd></dt><dd>投げ。近くならガードごと崩す</dd>
     <dt><kbd>後ろ</kbd></dt><dd>相手と反対に入れるとガード</dd>
   </dl>
   <dl id="padHelp" hidden>
     <dt><kbd>左スティック</kbd></dt><dd>移動。上でジャンプ、下でしゃがみ</dd>
-    <dt><kbd>左</kbd><kbd>下</kbd></dt><dd>弱攻撃。<b>同時押しで投げ</b></dd>
-    <dt><kbd>上</kbd></dt><dd>中攻撃</dd>
-    <dt><kbd>R1</kbd><kbd>R2</kbd></dt><dd>強攻撃</dd>
-    <dt><kbd>右</kbd></dt><dd>手裏剣。自動で狙う</dd>
+    <dt><kbd>左</kbd><kbd>下</kbd></dt><dd>弱パンチと弱キック。<b>同時で投げ</b></dd>
+    <dt><kbd>上</kbd></dt><dd>中キック</dd>
+    <dt><kbd>R1</kbd><kbd>R2</kbd></dt><dd>強パンチと強キック</dd>
+    <dt><kbd>右</kbd></dt><dd>風弾。自動で狙う</dd>
     <dt><kbd>後ろ</kbd></dt><dd>ガード。下段は斜め下で防ぐ</dd>
     <dt><kbd>しゃがみ</kbd></dt><dd>R1で対空、R2で足払い</dd>
     <dt><kbd>前＋中</kbd></dt><dd>中段。しゃがみガードを崩す</dd>
@@ -149,26 +149,29 @@ const HW = 22, FH = 116;                    // キャラの半幅と身長
 const MAX_AMMO = 3, RELOAD = 1.3, ROUND_TIME = 60;
 // 技データ。from〜to=当たる時間, end=全体, stun=のけぞり, lock=ガードさせたときの硬直, push=押し返し（時間は60分の1秒単位で書いて秒に直す）
 // guard: mid=立ちでもしゃがみでも防げる, low=下段（しゃがみガードのみ）, high=中段（立ちガードのみ）
-// top/bottom=足元から見た攻撃判定の高さ, art=描き方（thrust=突き, arc=弧）
+// top/bottom=足元から見た攻撃判定の高さ, art=青鬼の金棒の描き方（thrust=突き, arc=弧）, hit=格闘家の手足 [突きか蹴り, x, y]
 const move = m => ({ guard: 'mid', top: 128, bottom: 8, step: 0, sound: 2300, ...m, from: m.from / 60, to: m.to / 60, end: m.end / 60, stun: m.stun / 60, lock: m.lock / 60 });
 const STAND = [
-  { from: 4,  to: 7,  end: 15, dmg: 5,  reach: 82,  stun: 17, lock: 9,  push: 170, step: 90,  drive: .25, sound: 3200, art: { thrust: 71, tilt: -.05 } },
-  { from: 7,  to: 11, end: 26, dmg: 8,  reach: 102, stun: 22, lock: 16, push: 230, step: 190, drive: .5,  art: { arc: [-2.3, .8], R: 100 } },
-  { from: 11, to: 15, end: 37, dmg: 12, reach: 126, stun: 28, lock: 21, push: 320, step: 260, drive: .75, sound: 1300, art: { arc: [-2.7, 1.2], R: 122 } },
+  { from: 4,  to: 7,  end: 15, dmg: 5,  reach: 82,  stun: 17, lock: 9,  push: 170, step: 90,  drive: .25, sound: 3200, art: { thrust: 71, tilt: -.05 }, hit: ['fist', 60, -84] },
+  { from: 7,  to: 11, end: 26, dmg: 8,  reach: 102, stun: 22, lock: 16, push: 230, step: 190, drive: .5,  art: { arc: [-2.3, .8], R: 100 }, hit: ['kick', 70, -62] },
+  { from: 11, to: 15, end: 37, dmg: 12, reach: 126, stun: 28, lock: 21, push: 320, step: 260, drive: .75, sound: 1300, art: { arc: [-2.7, 1.2], R: 122 }, hit: ['fist', 74, -80] },
 ].map(move);
+// 弱キックと強キックは性能が同じで、動きだけ違う
+const STAND_K = [{ ...STAND[0], hit: ['kick', 60, -36] }, STAND[1], { ...STAND[2], hit: ['kick', 78, -92] }];
 const LOW = { guard: 'low', top: 56, bottom: -4 };
 const CROUCH = [
-  { ...LOW, from: 4, to: 7,  end: 15, dmg: 4, reach: 84,  stun: 17, lock: 9,  push: 160, step: 40, drive: .25, sound: 3200, art: { thrust: 30, tilt: .12 } },
-  { ...LOW, from: 8, to: 11, end: 28, dmg: 7, reach: 110, stun: 21, lock: 15, push: 220, step: 60, drive: .5,  art: { thrust: 18, tilt: .06 } },
+  { ...LOW, from: 4, to: 7,  end: 15, dmg: 4, reach: 84,  stun: 17, lock: 9,  push: 160, step: 40, drive: .25, sound: 3200, art: { thrust: 30, tilt: .12 }, hit: ['kick', 56, -12] },
+  { ...LOW, from: 8, to: 11, end: 28, dmg: 7, reach: 110, stun: 21, lock: 15, push: 220, step: 60, drive: .5,  art: { thrust: 18, tilt: .06 }, hit: ['kick', 72, -12] },
 ].map(move);
-const UPPER = move({ from: 8, to: 14, end: 42, dmg: 11, reach: 88, top: 205, bottom: 40, stun: 26, lock: 18, push: 200, step: 40, drive: .75, sound: 1500, art: { arc: [1.2, -1.9], R: 118 } });
-const SWEEP = move({ ...LOW, from: 10, to: 13, end: 38, dmg: 10, reach: 130, stun: 30, lock: 20, push: 180, step: 60, drive: .75, sound: 1300, down: true, art: { thrust: 12, tilt: .02, wide: true } });
-const OVERHEAD = move({ from: 20, to: 23, end: 41, dmg: 6, reach: 100, guard: 'high', stun: 24, lock: 17, push: 190, step: 60, drive: .5, art: { arc: [-2.9, 1], R: 104, hop: 16 } });
+const UPPER = move({ from: 8, to: 14, end: 42, dmg: 11, reach: 88, top: 205, bottom: 40, stun: 26, lock: 18, push: 200, step: 40, drive: .75, sound: 1500, art: { arc: [1.2, -1.9], R: 118 }, hit: ['fist', 22, -150] });
+const SWEEP = move({ ...LOW, from: 10, to: 13, end: 38, dmg: 10, reach: 130, stun: 30, lock: 20, push: 180, step: 60, drive: .75, sound: 1300, down: true, art: { thrust: 12, tilt: .02, wide: true }, hit: ['kick', 84, -8] });
+const OVERHEAD = move({ from: 20, to: 23, end: 41, dmg: 6, reach: 100, guard: 'high', stun: 24, lock: 17, push: 190, step: 60, drive: .5, art: { arc: [-2.9, 1], R: 104, hop: 16 }, hit: ['chop', 56, -66] });
 const AIR = [
-  { from: 4, to: 14, end: 60, dmg: 5,  reach: 76, stun: 19, lock: 13, push: 120, drive: .25, sound: 3200, art: { thrust: 58, tilt: .5 } },
-  { from: 6, to: 13, end: 60, dmg: 7,  reach: 86, stun: 23, lock: 16, push: 150, drive: .5,  art: { arc: [-1.9, 1.3], R: 96 } },
-  { from: 9, to: 15, end: 60, dmg: 10, reach: 98, stun: 28, lock: 19, push: 190, drive: .75, sound: 1300, art: { arc: [-2.4, 1.5], R: 110 } },
+  { from: 4, to: 14, end: 60, dmg: 5,  reach: 76, stun: 19, lock: 13, push: 120, drive: .25, sound: 3200, art: { thrust: 58, tilt: .5 }, hit: ['kick', 44, -30] },
+  { from: 6, to: 13, end: 60, dmg: 7,  reach: 86, stun: 23, lock: 16, push: 150, drive: .5,  art: { arc: [-1.9, 1.3], R: 96 }, hit: ['kick', 62, -26] },
+  { from: 9, to: 15, end: 60, dmg: 10, reach: 98, stun: 28, lock: 19, push: 190, drive: .75, sound: 1300, art: { arc: [-2.4, 1.5], R: 110 }, hit: ['kick', 74, -14] },
 ].map(m => move({ guard: 'high', bottom: -26, air: true, ...m }));
+const SHOT_V = 560;                                          // 風弾の速さ
 const DUCK = 80;                                             // しゃがんだときの身長
 const tall = f => f.crouch ? DUCK : FH;
 const SHOT_LOCK = .2, IMPACT_LOCK = .55;
@@ -213,7 +216,7 @@ function fighter(id, x, face) {
     guard: false, brace: false, drive: DRIVE.max, burn: false, gwait: 0, block: 0, broken: 0,
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
     imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
-    ctl: { l: false, r: false, jump: 0, down: false, over: false, sweep: false, melee: 0, power: null, shoot: 0, throw: 0, impact: 0, ang: null, guard: false, parry: false },
+    ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, throw: 0, impact: 0, ang: null, guard: false, parry: false },
     ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false } };
 }
 const [P, E] = fighters = [fighter(0, 160, 1), fighter(1, W - 160, -1)];
@@ -237,7 +240,7 @@ function noise(freq, dur, vol) {
 }
 const sfx = {
   swing: () => noise(2400, .12, .35), jump: () => tone('sine', 240, 480, .12, .1),
-  throw: () => { noise(4200, .1, .3); tone('triangle', 900, 500, .1, .06); },
+  throw: () => { noise(900, .22, .35); tone('sine', 260, 620, .22, .14); },
   hit: () => { noise(700, .16, .9); tone('square', 170, 55, .14, .12); },
   clang: () => { tone('triangle', 1900, 1300, .18, .12); noise(5000, .06, .3); },
   crash: () => noise(420, .32, 1), drum: () => { tone('sine', 130, 45, .45, .5); noise(200, .1, .4); },
@@ -374,8 +377,8 @@ function damage(f, dmg, dir, kind, x, y) {
 function pickMove(f, chained) {
   const c = f.ctl;
   if (!f.ground) return AIR[f.power];
-  if (c.down) return f.power < 2 ? CROUCH[f.power] : c.sweep ? SWEEP : UPPER;
-  return f.power === 1 && c.over && !chained ? OVERHEAD : STAND[f.power];
+  if (c.down) return f.power < 2 ? CROUCH[f.power] : c.kick ? SWEEP : UPPER;
+  return f.power === 1 && c.over && !chained ? OVERHEAD : (c.kick ? STAND_K : STAND)[f.power];
 }
 function canSwing(f, power) {
   if (!f.atk) return true;
@@ -433,7 +436,7 @@ function step(f, foe, dt) {
       const a = c.ang ?? Math.atan2(foe.y - tall(foe) * .53 - oy, foe.x - ox);
       f.ammo--; c.shoot = 0; f.cast = .26; f.castAng = a;
       if (Math.abs(Math.cos(a)) > .1) f.face = Math.sign(Math.cos(a));
-      shots.push({ x: ox + Math.cos(a) * 22, y: oy + Math.sin(a) * 22, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, own: f, r: 11, t: 0, seen: false });
+      shots.push({ x: ox + Math.cos(a) * 22, y: oy + Math.sin(a) * 22, vx: Math.cos(a) * SHOT_V, vy: Math.sin(a) * SHOT_V, own: f, r: 11, t: 0, seen: false });
       sfx.throw();
     }
   }
@@ -559,7 +562,7 @@ function moveShots(dt) {
     if (s.y > G || s.x < WALL_L || s.x > WALL_R) { burst(clamp(s.x, WALL_L, WALL_R), Math.min(s.y, G), 5, '#ffe6b8', 240, 4); return false; }
     return s.y > -400;
   });
-  // 手裏剣どうしは相殺
+  // 弾どうしは相殺
   for (const a of shots) for (const b of shots) if (a.own === P && b.own === E && Math.hypot(a.x - b.x, a.y - b.y) < 26) {
     a.dead = b.dead = true; burst(a.x, a.y, 10, '#fff', 380, 5); sfx.clang();
   }
@@ -623,7 +626,7 @@ function think(f, foe, dt) {
   ai.t = L.think * rnd(.7, 1.3);
   const wall = blocker(f.x, f.y - 70, foe.x, foe.y - 70);
   if (f.ground && foe.leap && foe.vy > -300 && dist < 105 && dy < -30 && !wall && Math.random() < L.hit * .75) {   // 飛び込みは対空で落とす
-    c.melee = .15; c.power = 2; c.sweep = false; c.down = true; ai.duck = .16; return;
+    c.melee = .15; c.power = 2; c.kick = false; c.down = true; ai.duck = .16; return;
   }
   if (L.di && dist < 200 && Math.abs(dy) < 60 && !wall && !f.burn && f.drive > 2.5 && Math.random() < L.di * (foe.burn || foe.guard ? .16 : .05)) c.impact = .15;
   else if (canGrab(f, foe) && Math.random() < L.grab * (foe.guard ? 2 : 1)) c.throw = .15;   // 守っている相手ほど投げを狙う
@@ -631,13 +634,13 @@ function think(f, foe, dt) {
     if (Math.random() < L.hit) { const q = Math.random(); c.melee = .15; c.power = dist > 108 || q > .8 ? 2 : dist > 86 || q > .45 ? 1 : 0;
       if (f.ground && Math.random() < L.mix) {
         if (foe.crouch && dist < 98) { c.power = 1; c.over = true; }                 // しゃがんでいる相手には中段
-        else { c.down = c.sweep = true; ai.duck = .16; }                             // 立っている相手には下段
+        else { c.down = c.kick = true; ai.duck = .16; }                             // 立っている相手には下段
       }
     }
   }
   else if (wall && wall.type === 'crate' && dist < 230 && Math.random() < .5) { c.melee = .15; c.power = 1; }
   else if (!wall && dist > 170 && f.ammo > 0 && Math.random() < L.hit * .5) {
-    const t = Math.hypot(dx, dy) / 700 * (L.aim < .1 ? .6 : 0);  // 少し先を読む
+    const t = Math.hypot(dx, dy) / SHOT_V * (L.aim < .1 ? .6 : 0);  // 少し先を読む
     c.ang = Math.atan2(dy + 14, dx + foe.vx * t) + rnd(-L.aim, L.aim); c.shoot = .15;
   } else if (dy < -100 && dist < 260 && Math.random() < .35) c.jump = .15;
 }
@@ -679,7 +682,7 @@ function afterRound() {
   setMode('over'); call('');
   const won = P.wins === 2;
   $('rTitle').textContent = won ? '勝利！' : '敗北…';
-  $('rText').textContent = `剣士 ${P.wins} 対 ${E.wins} 青鬼。` + (won ? '見事、青鬼を退けた。' : '障害物の陰で手裏剣をしのいで、近づいて斬るのがコツ。');
+  $('rText').textContent = `ハヤテ ${P.wins} 対 ${E.wins} 青鬼。` + (won ? '見事、青鬼を退けた。' : '障害物の陰で鬼火をしのいで、近づいて打ち込むのがコツ。');
   $('result').hidden = false; $('pauseBtn').hidden = true; document.body.classList.remove('play'); $('again').focus();
 }
 function toTitle() {
@@ -764,6 +767,7 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
 const stick = { l: false, r: false, parry: false, up: false, down: false };
 const pads = { on: false, index: -1, prev: null };
 const PAD_ACT = { 2: 'light', 0: 'light', 3: 'medium', 5: 'heavy', 7: 'heavy', 1: 'shoot', 4: 'impact' };
+const KICK = { 2: false, 0: true, 5: false, 7: true };
 const BOTH_MS = 50;                                         // 弱2つがこの時間内なら同時押し（投げ）とみなす
 const lightAt = { 0: -1e9, 2: -1e9 };
 function padHelp(on) { $('padHelp').hidden = !on; $('mouseHelp').hidden = on; }
@@ -796,7 +800,7 @@ function pollPad() {
         P.ctl.ang = g.mapping === 'standard' && Math.hypot(ax, ay) > .5 ? Math.atan2(ay, ax) : null;
       }
       press(PAD_ACT[k]);
-      if (PAD_ACT[k] === 'heavy') P.ctl.sweep = k === '7';      // しゃがみ中は R1=対空, R2=足払い
+      if (k in KICK) P.ctl.kick = KICK[k];                      // しゃがみ中は R1=対空アッパー, R2=足払い
       if (k in lightAt) {
         lightAt[k] = performance.now();
         if (now[0] && now[2] && Math.abs(lightAt[0] - lightAt[2]) <= BOTH_MS) { P.ctl.melee = 0; press('throw'); }
@@ -941,17 +945,25 @@ function drawBlock(b) {
 }
 
 // ---- 描画：キャラ ----
-function limb(x0, y0, x1, y1, len, bend, w, col, tip) {
+function limb(x0, y0, x1, y1, len, bend, w, col, tip, bare) {
   const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, k = Math.min(1, len * 2 / d);
   x1 = x0 + dx * k; y1 = y0 + dy * k;
   const o = Math.sqrt(Math.max(0, len * len - (d * k / 2) ** 2)) * bend;
   ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round';
   ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo((x0 + x1) / 2 - dy / d * o, (y0 + y1) / 2 + dx / d * o); ctx.lineTo(x1, y1); ctx.stroke();
+  if (bare) {                                                // 袖や裾から先の素肌
+    const ex = (x0 + x1) / 2 - dy / d * o, ey = (y0 + y1) / 2 + dx / d * o, q = bare === 'leg' ? .62 : .12;
+    ctx.strokeStyle = tip; ctx.lineWidth = w * .78; ctx.beginPath(); ctx.moveTo(ex + (x1 - ex) * q, ey + (y1 - ey) * q); ctx.lineTo(x1, y1); ctx.stroke();
+  }
   if (tip) { ctx.fillStyle = tip; ctx.beginPath(); ctx.arc(x1, y1, w * .52, 0, 7); ctx.fill(); }
   return [x1, y1];
 }
+function fist([x, y], c, k) {
+  ctx.fillStyle = c.wrap; ctx.beginPath(); ctx.arc(x, y, 8.2 * k, 0, 7); ctx.fill();
+  ctx.fillStyle = '#fffaf2'; ctx.beginPath(); ctx.arc(x + 1.5, y - 2, 4.6 * k, 0, 7); ctx.fill();
+}
 const LOOK = [
-  { skin: '#f7c9a0', leg: '#2c3a78', leg2: '#1f295c', top: '#fffaf2', top2: '#d8cfe0', belt: '#d42a3f', foot: '#fffaf2' },
+  { skin: '#f3c096', leg: '#3d4bb0', leg2: '#2a3482', top: '#3d4bb0', top2: '#2a3482', belt: '#ffd35c', band: '#c9f7dc', foot: '#f3c096', wrap: '#e6dccb' },
   { skin: '#22a39d', leg: '#1d8f8b', leg2: '#126a6c', top: '#22a39d', top2: '#157a7a', belt: '#f3b52e', foot: '#157a7a' },
 ];
 function drawFighter(f) {
@@ -984,23 +996,39 @@ function drawFighter(f) {
   let ang = -.95 + Math.sin(clock * 4) * .03, hand = [23, sh + 27];
   if (f.atk && art.thrust) { const q = e * back; ang = -.95 + (art.tilt + .95) * q; hand = [23 + q * (art.wide ? 34 : 24), sh + 27 + (-art.thrust - sh - 27) * q]; }
   else if (f.atk) { ang = art.arc[0] + e * (art.arc[1] - art.arc[0]); hand = [Math.cos(ang) * 33 + 4, sh + 8 + Math.sin(ang) * 30]; }
-  let off = [-13, sh + 30];
+  let off = [-13, sh + 30], kicking = 0, punching = 0;
+  if (!oni) {                                                // 素手の構えと、突き・蹴り
+    hand = [28, sh + 15]; off = [15, sh + 24];
+    if (f.atk) {
+      const [part, tx, ty] = m.hit, q = e * back, wind = f.atk < m.from ? Math.min(1, f.atk / m.from) : 0, to = (p, x, y) => [p[0] + (x - p[0]) * q, p[1] + (y - p[1]) * q];
+      g.translate(q * 10 - wind * 5, 0);
+      if (part === 'kick') { kicking = Math.max(.01, q); A = to([16 - wind * 10, f.ground ? -14 - wind * 14 : -24], tx, ty); g.rotate(-.13 * q * (f.duck < .5 ? 1 : .4)); off = [-4, sh + 22]; hand = [22, sh + 18]; }
+      else {
+        punching = q; off = [15 - q * 22, sh + 24];
+        hand = part === 'chop' ? to([4 + wind * 8, sh - 10 - wind * 38], tx, ty) : to([20 - wind * 18, sh + 20], tx, ty + f.duck * 26);
+        g.rotate((part === 'chop' ? .16 : ty < -120 ? -.08 : .1) * q);
+      }
+      if (part === 'fist' && ty < -120) g.translate(0, -16 * q);
+    }
+  }
   if (f.grab) { const q = f.grab < .2 ? 1 : .55; off = [44 * q, sh + 12]; hand[0] = 34 * q; hand[1] = sh + 22; ang = -1.2; A = [26, 0]; B = [-20, 0]; }
   if (f.hold) { const q = clamp((f.hold - GRAB.tech) / (GRAB.toss - GRAB.tech), 0, 1) * 1.6; off = [Math.cos(q) * 42, sh + 10 - Math.sin(q) * 44]; hand[0] = Math.cos(q) * 36 + 6; hand[1] = sh + 16 - Math.sin(q) * 44; ang = -1.2 - q * .5; A = [20, 0]; B = [-20, 0]; }
   if (f.imp) { const q = clamp((f.imp - IMPACT.hit + .06) / .08, 0, 1); ang = -2.7 + q * 3; hand[0] = -8 + q * 48; hand[1] = sh - 8 + q * 22; off = [-24 + q * 10, sh + 14]; A = [16 + q * 20, 0]; B = [-26, 0]; }
   if (f.pre) { g.translate(0, 6); g.scale(1.06, .9); }
-  if (f.brace || f.parry) { ang = -1.5 - f.block; hand[0] = 27 - f.block * 40; hand[1] = sh + 32; off = [25, sh + 24]; A = [20, 0]; B = [-20, 0]; }
-  if (f.cast) { const a = Math.atan2(Math.sin(f.castAng), Math.cos(f.castAng) * f.face); off = [Math.cos(a) * 42, sh + 6 + Math.sin(a) * 42]; }
-  else if (f.atk) off = [-22, sh + 22];
+  if (f.brace || f.parry) { ang = -1.5 - f.block; hand[0] = 27 - f.block * 40; hand[1] = sh + (oni ? 32 : 6); off = [25, sh + (oni ? 24 : 20)]; A = [20, 0]; B = [-20, 0]; }
+  if (f.cast) { const a = Math.atan2(Math.sin(f.castAng), Math.cos(f.castAng) * f.face); off = [Math.cos(a) * 42, sh + 6 + Math.sin(a) * 42]; if (!oni) { hand = [off[0], off[1] + 10]; A = [30, 0]; B = [-24, 0]; } }
+  else if (f.atk && oni) off = [-22, sh + 22];
 
-  // 後ろ側のはちまき / 髪
+  // 後ろになびく襟巻き
   if (!oni) {
-    g.strokeStyle = c.belt; g.lineWidth = 6; g.lineCap = 'round';
-    for (const o of [0, 1]) { g.beginPath(); g.moveTo(-10, hd - 3); const s = Math.abs(f.vx) * .03; g.quadraticCurveTo(-26 - s, hd - 6 + Math.sin(clock * 9 + o) * 5, -42 - s * 1.6, hd + 8 + o * 11 + Math.sin(clock * 9 - 1 + o) * 7 - f.vy * .02); g.stroke(); }
+    g.strokeStyle = c.band; g.lineWidth = 6; g.lineCap = 'round';
+    g.lineWidth = 8;
+    for (const o of [0, 1]) { g.beginPath(); g.moveTo(-6, sh - 2); const s = Math.abs(f.vx) * .03; g.quadraticCurveTo(-26 - s, sh - 6 + Math.sin(clock * 9 + o) * 5, -44 - s * 1.6, sh + 6 + o * 12 + Math.sin(clock * 9 - 1 + o) * 7 - f.vy * .02); g.stroke(); }
   }
-  limb(-3, sh + 4, ...off, 23, -.9, oni ? 14 : 12, c.top2, c.skin);
-  limb(-6, hip, B[0], B[1] - 5, 26, -1, oni ? 18 : 17, c.leg2, c.foot);
-  limb(6, hip, A[0], A[1] - 5, 26, -1, oni ? 18 : 17, c.leg, c.foot);
+  limb(-3, sh + 4, ...off, 23, -.9, oni ? 14 : 13, c.top2, c.skin, !oni);
+  if (!oni) fist(off, c, .92);
+  limb(-6, hip, B[0], B[1] - 5, 26, -1, oni ? 18 : 17, c.leg2, c.foot, !oni && 'leg');
+  if (!kicking) limb(6, hip, A[0], A[1] - 5, 26, -1, oni ? 18 : 17, c.leg, c.foot, !oni && 'leg');
   // 胴
   const wd = oni ? 21 : 16;
   g.fillStyle = c.top; g.beginPath(); g.moveTo(-wd, sh); g.quadraticCurveTo(0, sh - 9, wd, sh); g.lineTo(13, hip + 4); g.lineTo(-13, hip + 4); g.fill();
@@ -1010,8 +1038,9 @@ function drawFighter(f) {
     g.fillStyle = '#3a1339'; for (const [x, y] of [[-11, 0], [-2, 5], [7, -1], [13, 8]]) g.fillRect(x, hip + y, 4, 7);
     g.strokeStyle = '#157a7a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(2, sh + 12); g.quadraticCurveTo(10, sh + 16, 16, sh + 10); g.moveTo(5, sh + 21); g.lineTo(13, sh + 21); g.stroke();
   } else {
-    g.strokeStyle = '#2c3a78'; g.lineWidth = 4; g.beginPath(); g.moveTo(-4, sh - 4); g.lineTo(8, sh + 15); g.lineTo(13, sh - 3); g.stroke();
-    g.fillStyle = c.belt; g.fillRect(-14, hip - 7, 28, 9);
+    shape(g, c.skin, [[-2, sh - 5], [13, sh - 4], [8, sh + 17]]);                       // はだけた道着
+    g.strokeStyle = '#fffaf2'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(-3, sh - 4); g.lineTo(8, sh + 17); g.lineTo(14, sh - 3); g.moveTo(8, sh + 17); g.lineTo(3, hip - 6); g.stroke();
+    g.fillStyle = c.belt; g.fillRect(-14, hip - 7, 28, 8); shape(g, c.belt, [[5, hip - 2], [10, hip - 2], [15, hip + 17], [9, hip + 18]]); shape(g, c.belt, [[4, hip - 2], [8, hip - 2], [5, hip + 15], [0, hip + 14]]);
   }
   // 頭
   const hx = 3;
@@ -1025,31 +1054,35 @@ function drawFighter(f) {
     g.strokeStyle = '#0c4a50'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(hx + 3, hd - 9); g.lineTo(hx + 14, hd - 5); g.stroke();
     g.fillStyle = '#3a1339'; g.fillRect(hx + 4, hd + 6, 11, 4); shape(g, '#fff', [[hx + 6, hd + 9], [hx + 8, hd + 1], [hx + 10, hd + 9]]);
   } else {
-    g.fillStyle = '#2b1230'; g.beginPath(); g.arc(hx, hd, 17, Math.PI * .72, Math.PI * 1.86); g.lineTo(hx + 4, hd - 5); g.lineTo(hx - 5, hd - 1); g.fill();
-    g.beginPath(); g.moveTo(hx - 8, hd - 13); g.quadraticCurveTo(hx - 22, hd - 30, hx - 25, hd - 10); g.quadraticCurveTo(hx - 17, hd - 13, hx - 12, hd - 6); g.fill();
-    g.fillStyle = c.belt; g.save(); g.translate(hx, hd - 6); g.rotate(-.06); g.fillRect(-16, -3, 32, 6); g.restore();
-    g.fillStyle = '#2b1230'; g.fillRect(hx + 8, hd - 1, 3.5, 6);
-    g.lineWidth = 2; g.strokeStyle = '#a5583f'; g.beginPath(); g.moveTo(hx + 7, hd + 9); g.lineTo(hx + 12, hd + 8); g.stroke();
+    const sway = Math.sin(clock * 6) * 3 - f.vy * .015;
+    g.fillStyle = '#7a2f2a'; g.beginPath(); g.moveTo(hx - 8, hd - 19); g.quadraticCurveTo(hx - 30, hd - 32, hx - 36, hd + 6 + sway); g.quadraticCurveTo(hx - 24, hd - 8, hx - 11, hd - 9); g.fill();
+    g.beginPath(); g.arc(hx, hd, 17, Math.PI * .8, Math.PI * 1.9); g.quadraticCurveTo(hx + 8, hd - 7, hx + 2, hd - 9); g.quadraticCurveTo(hx - 3, hd - 2, hx - 7, hd + 3); g.fill();
+    g.fillStyle = '#ffd35c'; g.beginPath(); g.arc(hx - 9, hd - 16, 4.5, 0, 7); g.fill();
+    g.fillStyle = c.band; g.beginPath(); g.ellipse(1, sh - 3, 15, 6.5, .08, 0, 7); g.fill();                    // 襟巻き
+    g.fillStyle = '#2b1230'; g.fillRect(hx + 8, hd, 3.5, 5); g.fillRect(hx + 5, hd - 3, 9, 2.5);
+    g.lineWidth = 2; g.strokeStyle = '#4b2430'; g.beginPath(); g.moveTo(hx + 7, hd + 9); g.lineTo(hx + 12, hd + 8); g.stroke();
   }
   // 武器
   if (!dead) {
-    g.save(); g.translate(...hand); g.rotate(ang);
     if (oni) {
+      g.save(); g.translate(...hand); g.rotate(ang);
       g.fillStyle = '#3a1339'; g.beginPath(); g.moveTo(-10, -4); g.lineTo(18, -5); g.lineTo(62, -11); g.quadraticCurveTo(70, 0, 62, 11); g.lineTo(18, 5); g.lineTo(-10, 4); g.fill();
       g.fillStyle = '#e8c9b8'; for (const [x, y] of [[28, -3], [40, 4], [40, -6], [52, -3], [55, 6]]) { g.beginPath(); g.arc(x, y, 2.8, 0, 7); g.fill(); }
+      g.restore(); limb(4, sh + 4, ...hand, 22, .9, 15, c.top, c.skin);
     } else {
-      g.fillStyle = '#2c3a78'; g.fillRect(-11, -3, 20, 6); g.fillStyle = '#ffd35c'; g.fillRect(8, -7, 4, 14);
-      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(12, -4); g.quadraticCurveTo(42, -8, 70, -3); g.quadraticCurveTo(42, 1, 12, 3); g.fill();
-      g.strokeStyle = '#8d86b5'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(12, 3); g.quadraticCurveTo(42, 1, 70, -3); g.stroke();
+      if (kicking) limb(4, hip, A[0], A[1], 25 + kicking * 9, -1, 18, c.leg, c.foot, 'leg');
+      fist(limb(4, sh + 4, ...hand, 22 + punching * 8, .9, 14, c.top, c.skin, true), c, 1 + punching * .25);
     }
-    g.restore();
-    limb(4, sh + 4, ...hand, 22, .9, oni ? 15 : 13, c.top, c.skin);
-    // 斬撃の軌跡
+    // 攻撃の軌跡
     if (f.atk > m.from - .02 && f.atk < m.to + .07) {
       const fade = clamp((m.to + .07 - f.atk) / .1, 0, 1);
-      g.globalAlpha = fade * .85; g.fillStyle = oni ? '#ffe08a' : '#fff'; g.beginPath();
-      if (art.thrust) { const y = -art.thrust, R = m.reach + 22, h = art.wide ? 15 : 9; g.moveTo(30, y - h); g.quadraticCurveTo(R * .75, y - h, R, y + art.tilt * 40); g.quadraticCurveTo(R * .75, y + h * .8, 30, y + h * .8); }
-      else { const a0 = art.arc[0], from = a0 + (ang - a0) * .15, ccw = art.arc[1] < a0; g.arc(4, sh + 10, art.R, from, ang, ccw); g.arc(12, sh + 10, art.R * .64, ang, from, !ccw); }
+      g.globalAlpha = fade * (oni ? .85 : .5); g.fillStyle = oni ? '#ffe08a' : '#fff'; g.beginPath();
+      if (!oni && m.hit[1] > 30 && m.hit[0] !== 'chop') {
+        const [, tx, ty0] = m.hit, ty = ty0 + (m.hit[0] === 'fist' ? f.duck * 26 : 0), y0 = m.hit[0] === 'kick' ? hip : sh + 10, dx = tx - 6, dy = ty - y0, d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d, w = 9 + f.power * 4, R = (m.reach + 16) / tx;
+        g.moveTo(6 + dx * .35 + nx * w, y0 + dy * .35 + ny * w); g.quadraticCurveTo(6 + dx * R * .8 + nx * w, y0 + dy * R * .8 + ny * w, 6 + dx * R, y0 + dy * R);
+        g.quadraticCurveTo(6 + dx * R * .8 - nx * w, y0 + dy * R * .8 - ny * w, 6 + dx * .35 - nx * w, y0 + dy * .35 - ny * w);
+      } else if (art.thrust) { const y = -art.thrust, R = m.reach + 22, h = art.wide ? 15 : 9; g.moveTo(30, y - h); g.quadraticCurveTo(R * .75, y - h, R, y + art.tilt * 40); g.quadraticCurveTo(R * .75, y + h * .8, 30, y + h * .8); }
+      else { const a0 = art.arc[0], from = a0 + (ang - a0) * .15, ccw = art.arc[1] < a0, R = art.R * (oni ? 1 : .74); g.arc(4, sh + 10, R, from, ang, ccw); g.arc(12, sh + 10, R * .64, ang, from, !ccw); }
       g.fill(); g.globalAlpha = 1;
     }
   }
@@ -1083,9 +1116,12 @@ function draw(dt) {
   drawFighter(front === P ? E : P); drawFighter(front);
   for (const b of blocks) if (b.type === 'spike') drawBlock(b);
   for (const s of shots) {
-    const a = Math.atan2(s.vy, s.vx); ctx.strokeStyle = s.own === P ? '#ffffff88' : '#ffe08a99'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - Math.cos(a) * 44, s.y - Math.sin(a) * 44); ctx.stroke();
-    star(s.x, s.y, 17, s.t * 26, s.own === P ? '#1f295c' : '#0c4a50'); star(s.x, s.y, 10, s.t * 26, s.own === P ? '#fff' : '#ffd35c');
+    const a = Math.atan2(s.vy, s.vx), mine = s.own === P, [out, mid] = mine ? ['#1fae7a', '#a6f5cf'] : ['#ff5a2e', '#ffc04a'], w = Math.sin(s.t * 40) * 2;
+    ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(a);
+    for (const [r, c, tail] of [[19 + w, out, 46], [14 + w, mid, 28], [8, '#fff', 10]]) {
+      ctx.globalAlpha = c === out ? .75 : 1; ctx.fillStyle = c; ctx.beginPath(); ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2); ctx.quadraticCurveTo(-r * .8, r * .9, -tail, Math.sin(s.t * 50) * 5); ctx.quadraticCurveTo(-r * .8, -r * .9, 0, -r); ctx.fill();
+    }
+    ctx.restore();
   }
   for (const b of bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.globalAlpha = 1 - (b.t / b.life) ** 2; ctx.fillStyle = b.col; ctx.fillRect(-b.r / 2, -b.r / 2, b.r, b.r); ctx.restore(); }
   ctx.textAlign = 'center'; ctx.lineJoin = 'round'; ctx.font = '400 26px "Dela Gothic One",sans-serif';
