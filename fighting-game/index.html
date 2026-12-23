@@ -120,7 +120,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>↓↘→↓↘→＋P</kbd></dt><dd>大嵐弾（超必殺1）</dd>
     <dt><kbd>L1</kbd></dt><dd>剛風撃。攻撃に耐える</dd>
     <dt><kbd>↓↙←↓↙←＋P</kbd></dt><dd>天翔大旋風（2）</dd>
-    <dt><kbd>L2</kbd></dt><dd>受け流し。中に→→で疾走</dd>
+    <dt><kbd>中P＋中K</kbd><kbd>L2</kbd></dt><dd>受け流し。中に→→で疾走</dd>
     <dt><kbd>↓↘→↓↘→＋K</kbd></dt><dd>疾風怒濤（3）</dd>
     <dt><kbd>ガード中 →＋L1</kbd></dt><dd>巻き返し（気力2）</dd>
     <dt><kbd>技が当たって→→</kbd></dt><dd>疾走でつなぐ（気力3）</dd>
@@ -267,7 +267,7 @@ function fighter(id, x, face) {
     guard: false, brace: false, drive: DRIVE.max, burn: false, gwait: 0, block: 0, broken: 0,
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
     sa: 0, cine: 0, blow: 0, tick: 0, scale: 1, imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
-    ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, sp: null, str: 0, od: 0, dash: 0, dashT: 0, noParry: false, rev: false, super: 0, su: 'wind', throw: 0, impact: 0, guard: false, parry: false },
+    ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, sp: null, str: 0, od: 0, dash: 0, dashT: 0, noParry: false, rev: false, kara: 0, super: 0, su: 'wind', throw: 0, impact: 0, guard: false, parry: false },
     ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false, woke: false } };
 }
 const [P, E] = fighters = [fighter(0, 430, 1), fighter(1, W - 430, -1)];
@@ -478,7 +478,7 @@ function sprint(f, cost) {
 function step(f, foe, dt) {
   const c = f.ctl, live = mode === 'fight';
   for (const k of ['stun', 'inv', 'comboShow', 'comboT', 'flash', 'coyote', 'gwait', 'block', 'lock', 'broken', 'recover']) f[k] = Math.max(0, f[k] - dt);
-  for (const k of ['jump', 'melee', 'shoot', 'super', 'throw', 'impact', 'od', 'dashT']) c[k] = Math.max(0, c[k] - dt);
+  for (const k of ['jump', 'melee', 'shoot', 'super', 'throw', 'impact', 'od', 'dashT', 'kara']) c[k] = Math.max(0, c[k] - dt);
   if (!c.shoot) c.sp = null;
   if (!c.parry) c.noParry = false;
   if (f.fall || f.flip || f.down) { f.inv = Math.max(f.inv, .05); f.stun = Math.max(f.stun, .05); }
@@ -498,6 +498,8 @@ function step(f, foe, dt) {
     if (f.parry && f.drive >= SPRINT.parry) sprint(f, SPRINT.parry);
     else if (f.atk && canSpecial(f) && f.drive >= SPRINT.cancel) sprint(f, SPRINT.cancel);
   }
+  // 先に押した中攻撃の出始めは、受け流しに化ける
+  if (c.kara > 0 && c.parry && f.ground && f.atk && f.power === 1 && !f.move.sp && f.atk < f.move.from && !f.burn && f.drive > DRIVE.parry) { f.atk = c.kara = 0; f.vx = 0; }
   const free = live && f.stun <= 0 && !f.dash && !f.lock && !f.grab && !f.imp && !f.parry && !f.recover && !f.pre;
   let want = free ? (c.r ? 1 : 0) - (c.l ? 1 : 0) : 0;
   if (free && !f.atk && !f.sprint && Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
@@ -967,7 +969,8 @@ const pads = { on: false, index: -1, prev: null };
 // 弱中強のパンチとキック：[強さ, キックか]
 const PAD_ACT = { 2: [0, false], 3: [1, false], 5: [2, false], 0: [0, true], 1: [1, true], 7: [2, true] };
 const BOTH_MS = 50, OD_MS = 65;                             // 同時押しとみなすずれ：弱P+弱K=投げ、P2つ/K2つ=強化必殺技
-const lightAt = { 0: -1e9, 2: -1e9 };
+const lightAt = { 0: -1e9, 2: -1e9 }, midAt = { 1: -1e9, 3: -1e9 };
+let midParry = false;                                       // 中P+中Kの同時押しで受け流し中か。どちらかを離すと終わる
 let lastCmd = { t: -1e9 };
 // ---- コマンド入力。方向はテンキー表記（6=前, 2=下, 4=後ろ） ----
 let dirs = [];                                              // { d: 画面から見た方向, t: 入れた時刻, e: 離した時刻 }
@@ -1024,7 +1027,7 @@ function pollPad() {
   const down = g => g.buttons.map(b => b.pressed || b.value > .4);
   const g = list.find(p => down(p).some(Boolean)) ?? list.find(p => p.index === pads.index) ?? list[0];
   if (!g) {
-    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.parry = stick.up = stick.down = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
+    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.parry = stick.up = stick.down = midParry = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
     return;
   }
   const now = down(g), x = g.axes[0] || 0;
@@ -1033,7 +1036,7 @@ function pollPad() {
   // つながった瞬間に押されていたボタンは操作に数えない
   if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
-  stick.l = now.L; stick.r = now.R; stick.parry = !!now[6]; stick.up = now.U; stick.down = now.D; 
+  stick.l = now.L; stick.r = now.R; midParry &&= now[1] && now[3]; stick.parry = !!now[6] || midParry; stick.up = now.U; stick.down = now.D; 
   if (playing() && hit(9)) setPause(!paused);
   else if (playing() && !paused) {
     const t = performance.now();
@@ -1041,6 +1044,10 @@ function pollPad() {
     if (hit(4)) { press('impact'); P.ctl.rev = P.face > 0 ? now.R && !now.L : now.L && !now.R; }
     for (const k in PAD_ACT) if (hit(k)) {
       attack(...PAD_ACT[k], t);
+      if (k in midAt) {
+        midAt[k] = t;
+        if (now[1] && now[3] && t - lastCmd.t > OD_MS && Math.abs(midAt[1] - midAt[3]) <= BOTH_MS) { midParry = stick.parry = true; P.ctl.melee = 0; P.ctl.kara = .1; }
+      }
       if (k in lightAt) {
         lightAt[k] = t;
         if (now[0] && now[2] && P.ctl.melee && Math.abs(lightAt[0] - lightAt[2]) <= BOTH_MS) { P.ctl.melee = 0; press('throw'); }
