@@ -108,9 +108,9 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>右ボタン</kbd></dt><dd>手裏剣。自動で狙う</dd>
     <dt><kbd>上ボタン</kbd></dt><dd>投げ。近くならガードごと崩す</dd>
     <dt><kbd>後ろ</kbd></dt><dd>相手と反対に入れるとガード</dd>
-    <dt><kbd>R1 / RB</kbd></dt><dd>ドライブインパクト</dd>
-    <dt><kbd>R2 / RT</kbd></dt><dd>押している間パリィ</dd>
-    <dt><kbd>L1 / LB</kbd></dt><dd>スローモーションの切り替え</dd>
+    <dt><kbd>L1 / LB</kbd></dt><dd>ドライブインパクト</dd>
+    <dt><kbd>L2 / LT</kbd></dt><dd>押している間パリィ</dd>
+    <dt><kbd>R1 / RB</kbd></dt><dd>スローモーションの切り替え</dd>
   </dl>
   <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
   <fieldset><legend>青鬼の強さ</legend>
@@ -695,10 +695,10 @@ for (const type of ['mousedown', 'mouseup', 'auxclick']) addEventListener(type, 
   e.preventDefault();
   if (type === 'mousedown' && !paused) press('jump');
 });
-// コントローラー。左手は移動だけ、ジャンプと攻撃はすべて右手側
+// コントローラー。L1=インパクト, L2=パリィ, R1=スロー。ほかの攻撃とジャンプは右側の4ボタン
 const stick = { l: false, r: false, slow: false, parry: false };
 const pads = { on: false, index: -1, prev: null };
-const PAD_ACT = { 0: 'jump', 2: 'melee', 1: 'shoot', 3: 'throw', 5: 'impact' };
+const PAD_ACT = { 0: 'jump', 2: 'melee', 1: 'shoot', 3: 'throw', 4: 'impact' };
 function padHelp(on) { $('padHelp').hidden = !on; $('mouseHelp').hidden = on; }
 function rumble(heavy) {
   if (!pads.on) return;
@@ -720,10 +720,10 @@ function pollPad() {
   // つながった瞬間に押されていたボタンは操作に数えない
   if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
-  stick.l = now.L; stick.r = now.R; stick.parry = !!now[7]; 
+  stick.l = now.L; stick.r = now.R; stick.parry = !!now[6]; 
   if (playing() && hit(9)) setPause(!paused);
   else if (playing() && !paused) {
-    if (hit(4) && mode === 'fight') stick.slow = !stick.slow && !slow.empty;
+    if (hit(5) && mode === 'fight') stick.slow = !stick.slow && !slow.empty;
     for (const k in PAD_ACT) if (hit(k)) {
       if (PAD_ACT[k] === 'shoot') {            // 右スティックを倒していればその方向、なければ相手へ
         const ax = g.axes[2] || 0, ay = g.axes[3] || 0;
