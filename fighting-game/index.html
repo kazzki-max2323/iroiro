@@ -164,8 +164,8 @@ let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], 
 let fighters = [];
 // スローモーション。on=発動中, k=効き具合(0〜1), gauge=残量, empty=使い切って回復待ち
 const slow = { on: false, k: 0, gauge: 100, empty: false };
-const SLOW = { world: .3, self: .6, drain: 100 / 3, refill: 100 / 9 };
-const pace = to => 1 - (1 - to) * slow.k;
+const SLOW = { rate: .3, drain: 100 / 3, refill: 100 / 9 };
+const pace = () => 1 - (1 - SLOW.rate) * slow.k;
 function updateSlow(dt) {
   if (slow.gauge >= 25) slow.empty = false;
   const on = mode === 'fight' && stick.slow && !slow.empty && slow.gauge > 0;
@@ -492,7 +492,7 @@ function setPause(on) {
 }
 function update(real) {
   updateSlow(real);
-  const dt = real * pace(SLOW.world), self = real * pace(SLOW.self);   // 周りと剣士で時間の進み方が違う
+  const dt = real * pace();   // 剣士も青鬼も手裏剣も同じだけ遅くなる
   clock += dt; modeT += real; shake = Math.max(0, shake - dt * 45);
   for (const b of blocks) b.shake = Math.max(0, b.shake - dt);
   bits = bits.filter(b => { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 9; return b.t < b.life; });
@@ -506,8 +506,8 @@ function update(real) {
     think(E, P, dt);
     if ((timer -= dt) <= 0) { timer = 0; endRound(); }
   }
-  const ko = mode === 'ko' && modeT < .7 ? .35 : 1, s = dt * ko;   // 決着はスローに
-  step(P, E, self * ko); step(E, P, s); separate(s); moveShots(s);
+  const s = mode === 'ko' && modeT < .7 ? dt * .35 : dt;   // 決着はスローに
+  step(P, E, s); step(E, P, s); separate(s); moveShots(s);
   if (mode === 'ko' && modeT > 2.1) afterRound();
 }
 
@@ -881,7 +881,7 @@ function frame(now) {
   const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
   pollPad();
   if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
-  draw(paused ? 0 : dt * pace(SLOW.world)); hud(); requestAnimationFrame(frame);
+  draw(paused ? 0 : dt * pace()); hud(); requestAnimationFrame(frame);
 }
 addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
 </script>
