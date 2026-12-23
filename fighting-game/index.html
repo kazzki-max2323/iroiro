@@ -151,6 +151,8 @@ const STAGES = [
   () => [box('stone', 460, 90, 84), box('stone', 730, 90, 84), box('spike', 556, 168, 30),
          box('plank', 560, 160, 14, G - 215), box('crate', 250, 74, 74), box('crate', 956, 74, 74)],
 ];
+// 攻撃が当たったときに止まる長さ（60分の1秒単位）。弱9・中11・強13を基準に、吹き飛ばしととどめは長め
+const STOP = { shot: 9, first: 11, next: 13, heavy: 20, ko: 40, guardShot: 9, guard: 11, broken: 24 };
 // think=判断の間隔, guard=ガード率, dodge=回避率, aim=狙いのぶれ, hit=攻撃する確率, dmg=与ダメージ倍率
 const LEVELS = [
   { think: .42, guard: 0,   dodge: .15, aim: .2,  hit: .4,  dmg: .7 },
@@ -270,9 +272,9 @@ function blocked(f, dmg, dir, melee, x, y) {
   f.hp = Math.max(Math.min(1, f.hp), f.hp - dmg * .1);
   f.gp -= melee ? 24 : 14; f.gwait = .9; f.block = .16; f.vx = dir * 190;
   if (melee) foe.vx = -dir * 260;
-  stop = .07; burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang();
+  stop = (melee ? STOP.guard : STOP.guardShot) / 60; burst(x, y, 9, '#ffe08a', 420, 6); sfx.clang();
   if (f.gp <= 0) {
-    stop = .22; f.gp = 0; f.broken = f.stun = 1; f.guard = false; f.chain = 0; f.flash = .12;
+    stop = STOP.broken / 60; f.gp = 0; f.broken = f.stun = 1; f.guard = false; f.chain = 0; f.flash = .12;
     shake = 9; burst(f.x, f.y - 70, 24, '#ffe08a', 560, 9); sfx.crash(); rumble(true);
   } else if (f === P) rumble(false);
   return true;
@@ -288,7 +290,7 @@ function damage(f, dmg, dir, melee, x, y) {
   f.stun = heavy ? .45 : melee ? .26 : .14;
   f.vx = dir * (heavy ? 620 : melee ? 230 : 160);
   if (heavy) { f.vy = -430; f.ground = false; f.inv = .95; f.chain = 0; }
-  stop = f.hp <= 0 ? .4 : heavy ? .22 : melee ? .13 : .09; shake = heavy ? 13 : 6;
+  stop = STOP[f.hp <= 0 ? 'ko' : heavy ? 'heavy' : !melee ? 'shot' : (f === P ? E : P).combo ? 'next' : 'first'] / 60; shake = heavy ? 13 : 6;
   burst(x, y, heavy ? 20 : 11, '#fff3c4', 480, 8); sfx.hit(); rumble(heavy);
   if (f.hp <= 0) endRound();
   return true;
@@ -492,8 +494,8 @@ function setPause(on) {
   if (on) $('resume').focus(); else document.activeElement?.blur();
 }
 function update(real) {
-  shake = Math.max(0, shake - real * 45);
   if (stop > 0) { stop -= real; return; }                     // 攻撃が当たった瞬間は全部止める
+  shake = Math.max(0, shake - real * 45);
   updateSlow(real);
   const dt = real * pace();   // 剣士も青鬼も手裏剣も同じだけ遅くなる
   clock += dt; modeT += real;
@@ -748,7 +750,9 @@ function drawFighter(f) {
   let floor = G; for (const b of blocks) if (b.type !== 'spike' && f.x > b.x && f.x < b.x + b.w && b.y >= f.y - 1) floor = Math.min(floor, b.y);
   g.fillStyle = '#2b123066'; g.beginPath(); g.ellipse(f.x, floor + 3, Math.max(12, 34 - (floor - f.y) * .08), 6, 0, 0, 7); g.fill();
 
-  g.save(); g.translate(f.x, f.y); g.scale(f.face * k, k);
+  // 停止中は当たった側だけが小刻みに震える
+  const jolt = stop > 0 && !calm && (f.flash > 0 || f.block > 0) ? (Math.floor(performance.now() / 33) % 2 ? 5 : -5) : 0;
+  g.save(); g.translate(f.x + jolt, f.y); g.scale(f.face * k, k);
   const dead = f.hp <= 0, moving = Math.abs(f.vx) > 40 && f.ground && f.stun <= 0;
   if (dead) { g.translate(0, f.ground ? -10 : -30); g.rotate(-1.45); g.translate(0, 30); }
   else if (f.stun > 0) g.rotate(-.24);
@@ -847,7 +851,8 @@ function draw(dt) {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0);
   if (slow.k > .01) { ctx.globalAlpha = slow.k * .5; ctx.fillStyle = '#1c2a6b'; ctx.fillRect(0, 0, cv.width, cv.height); ctx.globalAlpha = 1; }
   toWorld(ctx);
-  if (shake > 0 && !calm) ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
+  if (shake > 0 && stop <= 0 && !calm)      // 画面の揺れは停止が解けてから
+    ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
   for (const b of blocks) if (b.type !== 'spike') drawBlock(b);
   const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
   drawFighter(front === P ? E : P); drawFighter(front);
