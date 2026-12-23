@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>夕焼け決闘</title>
+<meta name="claude:search" content="夕焼けの神社で戦う、1対1の2D格闘ゲーム。剣士を操作してCPUの青鬼と2本先取で勝負する。A・Dで移動、スペースでジャンプ、左クリックで刀、右クリックで手裏剣。岩・木箱・足場・竹槍などの障害物がある。2D fighting game, versus CPU, arena fighter.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#2b1230;--paper:#fff6ee;--red:#d42a3f;--teal:#0f8f8c;--disp:"Dela Gothic One","Hiragino Kaku Gothic StdN","Yu Gothic",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#e8605a;color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crosshair}
+[hidden]{display:none!important}
+
+.hud{position:fixed;top:0;left:0;right:0;max-width:1240px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start;pointer-events:none}
+.side{display:grid;gap:5px}
+.bar{height:24px;background:var(--ink);border:3px solid var(--ink);border-radius:4px;position:relative;overflow:hidden}
+.bar i{position:absolute;inset:0;transform-origin:left;background:#fff}
+.bar i+i{background:var(--red)}
+.foe .bar i{transform-origin:right}
+.foe .bar i+i{background:var(--teal)}
+.info{display:flex;align-items:center;gap:10px;color:var(--paper);font-weight:700;text-shadow:0 1px 3px #2b1230cc}
+.foe .info{flex-direction:row-reverse}
+.wins,.ammo{display:flex;gap:5px}
+.wins b{width:15px;height:15px;border-radius:50%;border:3px solid var(--ink);background:#2b123066}
+.wins b.on{background:#ffe08a}
+.ammo b{width:15px;height:15px;background:#2b123077;clip-path:polygon(50% 0,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0 50%,37% 37%)}
+.ammo b.on{background:#fff}
+#time{font:400 34px/46px var(--disp);width:72px;text-align:center;background:var(--ink);color:var(--paper);border-radius:6px}
+.tools{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px}
+button{font:700 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer}
+button:hover{background:#4a2450}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.tools button{font-size:14px;padding:8px 14px}
+
+#call{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:400 clamp(44px,11vw,120px)/1 var(--disp);color:var(--paper);-webkit-text-stroke:.14em var(--ink);paint-order:stroke fill;padding-bottom:14vh;text-align:center}
+#call.pop span{animation:pop .35s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{from{transform:scale(1.8);opacity:0}}
+
+.panel{position:fixed;inset:0;display:grid;place-items:center start;padding:20px max(6vw,20px);overflow:auto;touch-action:auto}
+.panel>div{width:min(430px,100%);background:var(--paper);border-radius:10px;padding:clamp(20px,3.5vh,32px) clamp(20px,4vw,32px);box-shadow:0 10px 0 #2b1230}
+h1,h2{font:400 clamp(34px,6vw,50px)/1.05 var(--disp);margin:0 0 8px}
+p{margin:0 0 14px}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px 14px;margin:0 0 16px;align-items:center}
+dt{display:flex;gap:4px}dd{margin:0}
+kbd{font:700 14px/26px inherit;font-family:inherit;min-width:28px;padding:0 8px;text-align:center;border:2px solid var(--ink);border-bottom-width:4px;border-radius:5px;background:#fff}
+fieldset{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+legend{font-weight:700;padding:0 0 4px}
+fieldset label{position:relative;display:grid;place-items:center;min-height:44px;border:2px solid var(--ink);border-radius:6px;font-weight:700;cursor:pointer}
+fieldset input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
+fieldset label:has(:checked){background:var(--ink);color:var(--paper)}
+fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2px}
+.go{width:100%;min-height:54px;font-size:19px;background:var(--red);color:#fff}
+.go:hover{background:#b01e32}
+.row{display:grid;gap:8px}
+
+.pad{position:fixed;inset:auto 0 0;padding:0 16px max(74px,calc(env(safe-area-inset-bottom) + 66px));display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad div{display:flex;gap:10px;pointer-events:auto}
+.pad button{width:62px;height:62px;padding:0;border-radius:50%;background:#2b1230cc;font-size:15px;touch-action:none}
+.pad .acts{flex-wrap:wrap;justify-content:flex-end;max-width:210px}
+@media(pointer:coarse){.play .pad{display:flex}}
+@media(max-width:520px){#time{font-size:26px;width:56px}.info{font-size:14px;gap:6px}.hud{gap:8px}}
+@media(prefers-reduced-motion:reduce){#call.pop span{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="cv" aria-label="格闘ゲームの画面"></canvas>
+
+<div class="hud" id="hud" hidden>
+  <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div>
+    <div class="info"><span>剣士</span><span class="wins" id="w0"></span><span class="ammo" id="a0"></span></div></div>
+  <div id="time">60</div>
+  <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div>
+    <div class="info"><span>青鬼</span><span class="wins" id="w1"></span><span class="ammo" id="a1"></span></div></div>
+</div>
+<div id="call" aria-live="polite"></div>
+
+<div class="pad">
+  <div><button data-k="l">左</button><button data-k="r">右</button></div>
+  <div class="acts"><button data-k="jump">跳ぶ</button><button data-k="shoot">手裏剣</button><button data-k="melee">斬る</button></div>
+</div>
+<div class="tools"><button id="mute">音 オン</button><button id="pauseBtn" hidden>一時停止</button></div>
+
+<div class="panel" id="title"><div>
+  <h1>夕焼け決闘</h1>
+  <p>神社の境内で青鬼と一騎打ち。2本先取で勝ち。</p>
+  <dl>
+    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
+    <dt><kbd>スペース</kbd></dt><dd>ジャンプ</dd>
+    <dt><kbd>左クリック</kbd></dt><dd>刀で近接攻撃。手裏剣も弾ける</dd>
+    <dt><kbd>右クリック</kbd></dt><dd>カーソルの方向へ手裏剣</dd>
+  </dl>
+  <fieldset><legend>青鬼の強さ</legend>
+    <label><input type="radio" name="lv" id="lv0" value="0">よわい</label>
+    <label><input type="radio" name="lv" id="lv1" value="1" checked>ふつう</label>
+    <label><input type="radio" name="lv" id="lv2" value="2">つよい</label>
+  </fieldset>
+  <button class="go" id="start">勝負する</button>
+</div></div>
+
+<div class="panel" id="pause" hidden><div>
+  <h2>一時停止</h2>
+  <p>Esc か P でも再開できる。</p>
+  <div class="row"><button class="go" id="resume">再開する</button><button id="quit">タイトルへ戻る</button></div>
+</div></div>
+
+<div class="panel" id="result" hidden><div>
+  <h2 id="rTitle"></h2><p id="rText"></p>
+  <div class="row"><button class="go" id="again">もう一度</button><button id="toTitle">強さを選び直す</button></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d');
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const rnd = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ---- 定数 ----
+const W = 1280, H = 720, G = 600;           // ワールドの大きさと地面の高さ
+const WALL_L = 40, WALL_R = W - 40;
+const GRAV = 2400, SPEED = 340, JUMP = 990;
+const HW = 22, FH = 116;                    // キャラの半幅と身長
+const MAX_AMMO = 3, RELOAD = 1.3, ROUND_TIME = 60;
+const SWING = { hitFrom: .07, hitTo: .17, end: .3, reach: 98 };
+
+// type: stone=壊れない / crate=壊せる / plank=下から乗れる足場 / spike=触るとダメージ
+const box = (type, x, w, h, y = G - h) => ({ type, x, y, w, h, hp: 30, shake: 0 });
+const STAGES = [
+  () => [box('stone', 590, 100, 90), box('crate', 300, 74, 74), box('crate', 906, 74, 74),
+         box('plank', 400, 150, 14, G - 180), box('plank', 730, 150, 14, G - 180)],
+  () => [box('lantern', 390, 64, 130), box('lantern', 826, 64, 130), box('crate', 603, 74, 74),
+         box('plank', 510, 260, 14, G - 190)],
+  () => [box('stone', 460, 90, 84), box('stone', 730, 90, 84), box('spike', 556, 168, 30),
+         box('plank', 560, 160, 14, G - 215), box('crate', 250, 74, 74), box('crate', 956, 74, 74)],
+];
+// think=判断の間隔, dodge=回避率, aim=狙いのぶれ, hit=攻撃する確率, dmg=与ダメージ倍率
+const LEVELS = [
+  { think: .42, dodge: .15, aim: .2,  hit: .4,  dmg: .7 },
+  { think: .24, dodge: .45, aim: .09, hit: .65, dmg: .9 },
+  { think: .12, dodge: .8,  aim: .03, hit: .9,  dmg: 1.05 },
+];
+
+// ---- 状態 ----
+let mode = 'title', modeT = 0, paused = false, level = LEVELS[1];
+let round = 0, timer = ROUND_TIME, blocks = STAGES[0](), shots = [], bits = [], stop = 0, shake = 0, clock = 0;
+let fighters = [];
+const mouse = { x: W, y: G - 70 };
+
+function fighter(id, x, face) {
+  return { id, x, y: G, vx: 0, vy: 0, face, hp: 100, ghost: 100, wins: 0, ground: true, coyote: 0,
+    atk: 0, combo: 0, comboT: 0, struck: null, cast: 0, castAng: 0, ammo: MAX_AMMO, load: 0,
+    stun: 0, inv: 0, chain: 0, chainT: 0, run: 0, wall: 0, flash: 0, lean: 0,
+    ctl: { l: false, r: false, jump: 0, melee: 0, shoot: 0, ang: null },
+    ai: { t: 0, plan: 'close', planT: 0 } };
+}
+const [P, E] = fighters = [fighter(0, 160, 1), fighter(1, W - 160, -1)];
+
+// ---- 音 ----
+let ac = null, muted = false;
+function tone(type, f0, f1, dur, vol) {
+  if (!ac || muted) return;
+  const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(ac.destination); o.start(t); o.stop(t + dur);
+}
+function noise(freq, dur, vol) {
+  if (!ac || muted) return;
+  const n = ac.sampleRate * dur | 0, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 2;
+  const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
+  s.buffer = b; f.type = 'bandpass'; f.frequency.value = freq; g.gain.value = vol;
+  s.connect(f).connect(g).connect(ac.destination); s.start();
+}
+const sfx = {
+  swing: () => noise(2400, .12, .35), jump: () => tone('sine', 240, 480, .12, .1),
+  throw: () => { noise(4200, .1, .3); tone('triangle', 900, 500, .1, .06); },
+  hit: () => { noise(700, .16, .9); tone('square', 170, 55, .14, .12); },
+  clang: () => { tone('triangle', 1900, 1300, .18, .12); noise(5000, .06, .3); },
+  crash: () => noise(420, .32, 1), drum: () => { tone('sine', 130, 45, .45, .5); noise(200, .1, .4); },
+};
+
+// ---- 当たり判定 ----
+const solid = b => b.type === 'stone' || b.type === 'crate' || b.type === 'lantern';
+function moveX(f, dx) {
+  f.x += dx;
+  for (const b of blocks) if (solid(b) && f.y > b.y + .01 && f.y - FH < b.y + b.h && f.x + HW > b.x && f.x - HW < b.x + b.w) {
+    if (dx > 0) f.x = b.x - HW; else if (dx < 0) f.x = b.x + b.w + HW;
+    f.wall = Math.sign(dx);
+  }
+  f.x = clamp(f.x, WALL_L + HW, WALL_R - HW);
+}
+function moveY(f, dy) {
+  const old = f.y; f.y += dy; f.ground = false;
+  for (const b of blocks) {
+    if (b.type === 'spike' || f.x + HW <= b.x || f.x - HW >= b.x + b.w) continue;
+    if (dy >= 0 && old <= b.y + .01 && f.y >= b.y) { f.y = b.y; f.vy = 0; f.ground = true; }
+    else if (dy < 0 && solid(b) && old - FH >= b.y + b.h && f.y - FH < b.y + b.h) { f.y = b.y + b.h + FH; f.vy = 0; }
+  }
+  if (f.y >= G) { f.y = G; f.vy = 0; f.ground = true; }
+}
+// 線分をさえぎる障害物のうち最も手前のもの
+function blocker(x0, y0, x1, y1) {
+  let best = null, bt = 1;
+  for (const b of blocks) {
+    if (!solid(b)) continue;
+    let a = 0, z = 1, ok = true;
+    for (const [p, d, lo, hi] of [[x0, x1 - x0, b.x, b.x + b.w], [y0, y1 - y0, b.y, b.y + b.h]]) {
+      if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) ok = false; continue; }
+      const u = (lo - p) / d, v = (hi - p) / d;
+      a = Math.max(a, Math.min(u, v)); z = Math.min(z, Math.max(u, v));
+    }
+    if (ok && a <= z && a < bt) { bt = a; best = b; }
+  }
+  return best;
+}
+
+// ---- 効果 ----
+function burst(x, y, n, col, sp = 380, size = 6) {
+  for (let i = 0; i < n; i++) {
+    const a = rnd(0, 7), v = rnd(.3, 1) * sp;
+    bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120, r: rnd(.4, 1) * size, rot: a, t: 0, life: rnd(.25, .6), col });
+  }
+}
+function hurtBlock(b, dmg) {
+  b.shake = .2;
+  if (b.type !== 'crate') { sfx.clang(); return; }
+  b.hp -= dmg; noise(600, .1, .6);
+  if (b.hp <= 0) {
+    blocks = blocks.filter(o => o !== b); sfx.crash();
+    burst(b.x + b.w / 2, b.y + b.h / 2, 22, '#a8583a', 520, 13);
+  }
+}
+function damage(f, dmg, dir, melee, x, y) {
+  if (f.inv > 0 || mode !== 'fight') return false;
+  if (f === P) dmg *= level.dmg;
+  f.hp = Math.max(0, f.hp - dmg);
+  f.chain = f.chainT > 0 ? f.chain + 1 : 1; f.chainT = .9;
+  f.flash = .12; f.atk = 0; f.cast = 0; f.ctl.melee = 0;
+  const heavy = f.chain >= 3 || f.hp <= 0;   // 3発つながると吹き飛んで無敵になる
+  f.stun = heavy ? .45 : melee ? .26 : .14;
+  f.vx = dir * (heavy ? 620 : melee ? 230 : 160);
+  if (heavy) { f.vy = -430; f.ground = false; f.inv = .95; f.chain = 0; }
+  stop = heavy ? .11 : .05; shake = heavy ? 13 : 6;
+  burst(x, y, heavy ? 20 : 11, '#fff3c4', 480, 8); sfx.hit();
+  if (f.hp <= 0) endRound();
+  return true;
+}
+
+// ---- キャラの更新 ----
+function step(f, foe, dt) {
+  const c = f.ctl, live = mode === 'fight';
+  for (const k of ['stun', 'inv', 'chainT', 'comboT', 'flash', 'cast', 'coyote']) f[k] = Math.max(0, f[k] - dt);
+  for (const k of ['jump', 'melee', 'shoot']) c[k] = Math.max(0, c[k] - dt);
+  if (f.ammo < MAX_AMMO && (f.load += dt) >= RELOAD) { f.ammo++; f.load = 0; }
+  f.ghost += (f.hp - f.ghost) * Math.min(1, dt * 3);
+  if (f.ground) f.coyote = .09;
+
+  const free = live && f.stun <= 0;
+  let want = free ? (c.r ? 1 : 0) - (c.l ? 1 : 0) : 0;
+  if (free && !f.atk && !f.cast && Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
+  if (f.atk && f.ground) want *= .45;
+  if (f.stun <= 0 || f.ground) f.vx += (want * SPEED - f.vx) * Math.min(1, dt * (f.stun > 0 ? 5 : f.ground ? 16 : 9));
+
+  if (free) {
+    if (c.jump > 0 && f.coyote > 0) {
+      f.vy = -JUMP; f.coyote = c.jump = 0; f.ground = false; sfx.jump();
+      burst(f.x, f.y, 5, '#e9c9c0', 160, 7);
+    }
+    if (c.melee > 0 && (!f.atk || f.atk > .22)) {
+      f.combo = f.comboT > 0 ? (f.combo + 1) % 3 : 0;
+      f.atk = .001; f.comboT = .55; f.struck = new Set(); c.melee = 0; sfx.swing();
+      if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
+      if (f.ground) f.vx += f.face * 190;
+    } else if (c.shoot > 0 && f.ammo > 0 && !f.atk && f.cast < .08) {
+      const ox = f.x, oy = f.y - 78;
+      const a = c.ang ?? Math.atan2(foe.y - 62 - oy, foe.x - ox);
+      f.ammo--; c.shoot = 0; f.cast = .26; f.castAng = a;
+      if (Math.abs(Math.cos(a)) > .1) f.face = Math.sign(Math.cos(a));
+      shots.push({ x: ox + Math.cos(a) * 22, y: oy + Math.sin(a) * 22, vx: Math.cos(a) * 700, vy: Math.sin(a) * 700, own: f, r: 11, t: 0, seen: false });
+      sfx.throw();
+    }
+  }
+  if (f.atk) {
+    f.atk += dt;
+    if (f.atk > SWING.hitFrom && f.atk < SWING.hitTo) swingHits(f, foe);
+    if (f.atk > SWING.end) f.atk = 0;
+  }
+  f.wall = 0;
+  moveX(f, f.vx * dt);
+  f.vy = Math.min(f.vy + GRAV * dt, 1300);
+  const air = !f.ground, fall = f.vy;
+  moveY(f, f.vy * dt);
+  if (air && f.ground && fall > 500) burst(f.x, f.y, 5, '#e9c9c0', 150, 7);
+  f.run += Math.abs(f.vx) * dt * .036;
+  f.lean += (clamp(f.vx / SPEED, -1, 1) * f.face * .16 - f.lean) * Math.min(1, dt * 12);
+
+  for (const b of blocks) if (b.type === 'spike' && f.y > b.y + 8 && f.x + HW * .6 > b.x && f.x - HW * .6 < b.x + b.w) {
+    if (damage(f, 9, 0, false, f.x, f.y - 20)) {
+      f.vy = -760; f.ground = false; f.inv = Math.max(f.inv, .8);
+      f.vx = (f.x < b.x + b.w / 2 ? -1 : 1) * 330;
+    }
+  }
+}
+function swingHits(f, foe) {
+  const a = f.x - f.face * 8, b = f.x + f.face * SWING.reach, x0 = Math.min(a, b), x1 = Math.max(a, b);
+  const y0 = f.y - 128, y1 = f.y - 8;
+  shots = shots.filter(s => {
+    if (s.own === f || s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1) return true;
+    burst(s.x, s.y, 8, '#fff', 360, 5); sfx.clang(); return false;
+  });
+  if (!f.struck.has(foe) && foe.x + HW > x0 && foe.x - HW < x1 && foe.y > y0 && foe.y - FH < y1
+      && !blocker(f.x, f.y - 70, foe.x, foe.y - 70)) {
+    f.struck.add(foe);
+    damage(foe, f.combo === 2 ? 12 : 8, f.face, true, (f.x + f.face * 40 + foe.x) / 2, foe.y - 70);
+  }
+  for (const o of blocks) if (solid(o) && !f.struck.has(o) && o.x + o.w > x0 && o.x < x1 && o.y + o.h > y0 && o.y < y1) {
+    f.struck.add(o); burst(clamp(f.x + f.face * 60, o.x, o.x + o.w), clamp(f.y - 60, o.y, o.y + o.h), 6, '#ffe6b8', 300, 5);
+    hurtBlock(o, 12);
+  }
+}
+function moveShots(dt) {
+  shots = shots.filter(s => {
+    s.x += s.vx * dt; s.y += s.vy * dt; s.t += dt;
+    const foe = s.own === P ? E : P;
+    if (Math.abs(s.x - foe.x) < HW + s.r && s.y > foe.y - FH - 6 && s.y < foe.y + s.r && foe.inv <= 0) {
+      damage(foe, 7, Math.sign(s.vx) || 1, false, s.x, s.y); return false;
+    }
+    for (const b of blocks) if (solid(b) && s.x + 6 > b.x && s.x - 6 < b.x + b.w && s.y + 6 > b.y && s.y - 6 < b.y + b.h) {
+      burst(s.x, s.y, 7, '#ffe6b8', 300, 5); hurtBlock(b, 8); return false;
+    }
+    if (s.y > G || s.x < WALL_L || s.x > WALL_R) { burst(clamp(s.x, WALL_L, WALL_R), Math.min(s.y, G), 5, '#ffe6b8', 240, 4); return false; }
+    return s.y > -400;
+  });
+  // 手裏剣どうしは相殺
+  for (const a of shots) for (const b of shots) if (a.own === P && b.own === E && Math.hypot(a.x - b.x, a.y - b.y) < 26) {
+    a.dead = b.dead = true; burst(a.x, a.y, 10, '#fff', 380, 5); sfx.clang();
+  }
+  shots = shots.filter(s => !s.dead);
+}
+function separate(dt) {
+  const d = E.x - P.x, gap = HW * 2 - Math.abs(d);
+  if (gap <= 0 || Math.abs(E.y - P.y) >= FH - 6 || P.hp <= 0 || E.hp <= 0) return;
+  const s = d >= 0 ? 1 : -1, m = Math.min(gap / 2, 500 * dt);
+  moveX(P, -s * m); moveX(E, s * m);
+}
+
+// ---- 青鬼の思考 ----
+function think(f, foe, dt) {
+  const c = f.ctl, ai = f.ai, L = level;
+  const dx = foe.x - f.x, dy = foe.y - f.y, dist = Math.abs(dx), dir = Math.sign(dx) || 1;
+
+  for (const s of shots) if (s.own === foe && !s.seen && Math.hypot(s.x - f.x, s.y - f.y + 60) < 210 && (f.x - s.x) * s.vx > 0) {
+    s.seen = true;
+    if (Math.random() < L.dodge) { if (f.ammo && Math.random() < .3) { c.shoot = .2; c.ang = null; } else c.jump = .2; }
+  }
+  if ((ai.planT -= dt) <= 0) {
+    const r = Math.random();
+    ai.plan = r < .62 ? 'close' : r < .85 ? 'range' : 'back';
+    ai.planT = ai.plan === 'back' ? rnd(.3, .6) : rnd(.8, 1.8);
+  }
+  let go = 0;
+  if (ai.plan === 'close') go = dist > 78 ? dir : 0;
+  else if (ai.plan === 'range') go = dist > 460 ? dir : dist < 270 ? -dir : 0;
+  else go = -dir;
+  if (dist < 60 && dy < -80) go = f.x > W / 2 ? -1 : 1;          // 真上に乗られたら位置を変える
+  if ((go < 0 && f.x < WALL_L + 50) || (go > 0 && f.x > WALL_R - 50)) { go = dir; ai.plan = 'close'; }
+  c.l = go < 0; c.r = go > 0;
+
+  if (f.ground && go) {
+    if (f.wall === go) c.jump = .1;
+    const ahead = f.x + go * 62;
+    for (const b of blocks) if (b.type === 'spike' && ahead > b.x - 6 && ahead < b.x + b.w + 6 && (f.x < b.x || f.x > b.x + b.w)) c.jump = .1;
+  }
+  if ((ai.t -= dt) > 0) return;
+  ai.t = L.think * rnd(.7, 1.3);
+  const wall = blocker(f.x, f.y - 70, foe.x, foe.y - 70);
+  if (dist < 112 && Math.abs(dy) < 95 && !wall) { if (Math.random() < L.hit) c.melee = .15; }
+  else if (wall && wall.type === 'crate' && dist < 230 && Math.random() < .5) c.melee = .15;
+  else if (!wall && dist > 170 && f.ammo > 0 && Math.random() < L.hit * .5) {
+    const t = Math.hypot(dx, dy) / 700 * (L.aim < .1 ? .6 : 0);  // 少し先を読む
+    c.ang = Math.atan2(dy + 14, dx + foe.vx * t) + rnd(-L.aim, L.aim); c.shoot = .15;
+  } else if (dy < -100 && dist < 260 && Math.random() < .35) c.jump = .15;
+}
+
+// ---- 試合の流れ ----
+function call(text) {
+  const el = $('call'); el.textContent = ''; el.className = '';
+  if (!text) return;
+  const s = document.createElement('span'); s.textContent = text; el.append(s);
+  void el.offsetWidth; el.className = 'pop';
+}
+function setMode(m) { mode = m; modeT = 0; }
+function newRound() {
+  for (const [i, f] of fighters.entries()) {
+    const wins = f.wins; Object.assign(f, fighter(i, i ? W - 160 : 160, i ? -1 : 1), { wins });
+  }
+  held.l = held.r = false;
+  blocks = STAGES[round % STAGES.length](); shots = []; bits = []; timer = ROUND_TIME; stop = 0;
+  setMode('intro'); call(P.wins === 1 && E.wins === 1 ? '最終戦' : `第${round + 1}戦`); sfx.drum();
+}
+function startMatch() {
+  level = LEVELS[+document.querySelector('[name=lv]:checked').value];
+  try { localStorage.setItem('duel-level', LEVELS.indexOf(level)); } catch {}
+  ac ??= new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
+  P.wins = E.wins = round = 0;
+  for (const id of ['title', 'result', 'pause']) $(id).hidden = true;
+  $('hud').hidden = $('pauseBtn').hidden = false; document.body.classList.add('play');
+  paused = false; document.activeElement?.blur(); newRound();
+}
+function endRound() {
+  if (mode !== 'fight') return;
+  const up = P.hp - E.hp;
+  if (up > 0) P.wins++; else if (up < 0) E.wins++;
+  setMode('ko'); sfx.drum();
+  call(P.hp <= 0 || E.hp <= 0 ? '一本！' : up ? '時間切れ' : '引き分け');
+}
+function afterRound() {
+  if (P.wins < 2 && E.wins < 2) { round++; newRound(); return; }
+  setMode('over'); call('');
+  const won = P.wins === 2;
+  $('rTitle').textContent = won ? '勝利！' : '敗北…';
+  $('rText').textContent = `剣士 ${P.wins} 対 ${E.wins} 青鬼。` + (won ? '見事、青鬼を退けた。' : '障害物の陰で手裏剣をしのいで、近づいて斬るのがコツ。');
+  $('result').hidden = false; $('pauseBtn').hidden = true; document.body.classList.remove('play'); $('again').focus();
+}
+function toTitle() {
+  for (const id of ['result', 'pause', 'hud', 'pauseBtn']) $(id).hidden = true;
+  $('title').hidden = false; document.body.classList.remove('play'); paused = false; call('');
+  round = 0; P.wins = E.wins = 0; newRound(); setMode('title'); call('');
+}
+function setPause(on) {
+  if (!['intro', 'fight', 'ko'].includes(mode)) return;
+  paused = on; $('pause').hidden = !on; $('call').hidden = on; held.l = held.r = false;
+  if (on) $('resume').focus(); else document.activeElement?.blur();
+}
+function update(dt) {
+  clock += dt; modeT += dt; shake = Math.max(0, shake - dt * 45);
+  for (const b of blocks) b.shake = Math.max(0, b.shake - dt);
+  bits = bits.filter(b => { b.t += dt; b.vy += 1100 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.rot += dt * 9; return b.t < b.life; });
+  if (mode === 'title' || mode === 'over') return;
+  if (stop > 0) { stop -= dt; return; }
+  if (mode === 'intro' && modeT > 1.1) { setMode('fight'); call('はじめ！'); sfx.drum(); }
+  if (mode === 'fight') {
+    if (modeT > .7 && $('call').textContent) call('');
+    P.ctl.l = held.l; P.ctl.r = held.r;
+    think(E, P, dt);
+    if ((timer -= dt) <= 0) { timer = 0; endRound(); }
+  }
+  const s = mode === 'ko' && modeT < .7 ? dt * .35 : dt;   // 決着はスローに
+  step(P, E, s); step(E, P, s); separate(s); moveShots(s);
+  if (mode === 'ko' && modeT > 2.1) afterRound();
+}
+
+// ---- 入力 ----
+const held = { l: false, r: false };
+const KEYS = { KeyA: 'l', KeyD: 'r' };
+const press = k => { P.ctl[k] = .16; };
+addEventListener('keydown', e => {
+  const playing = document.body.classList.contains('play');
+  if (!playing) return;
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { setPause(!paused); e.preventDefault(); return; }
+  if (paused) return;
+  if (KEYS[e.code]) held[KEYS[e.code]] = true;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press('jump'); }
+});
+addEventListener('keyup', e => {
+  if (KEYS[e.code]) held[KEYS[e.code]] = false;
+  if (e.code === 'Space' && document.body.classList.contains('play') && !paused) e.preventDefault();
+});
+const track = e => { mouse.x = (e.clientX - view.x) / view.s; mouse.y = (e.clientY - view.y) / view.s; };
+addEventListener('pointermove', track);
+cv.addEventListener('mousedown', e => {
+  track(e); e.preventDefault(); window.focus();
+  if (matchMedia('(pointer:coarse)').matches) return;
+  if (e.button === 2 || (e.button === 0 && e.ctrlKey)) {      // Mac の control+クリックも右クリック扱い
+    P.ctl.ang = Math.atan2(mouse.y - (P.y - 78), mouse.x - P.x); press('shoot');
+  } else if (e.button === 0) press('melee');
+});
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => setPause(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+for (const b of document.querySelectorAll('.pad button')) {
+  const k = b.dataset.k, hold = k === 'l' || k === 'r';
+  b.addEventListener('pointerdown', e => { e.preventDefault(); if (hold) held[k] = true; else { P.ctl.ang = null; press(k); } });
+  for (const t of ['pointerup', 'pointercancel']) b.addEventListener(t, () => { if (hold) held[k] = false; });
+}
+$('start').onclick = $('again').onclick = startMatch;
+$('toTitle').onclick = $('quit').onclick = toTitle;
+$('resume').onclick = () => setPause(false);
+$('pauseBtn').onclick = () => setPause(!paused);
+$('mute').onclick = e => { muted = !muted; e.target.textContent = muted ? '音 オフ' : '音 オン'; e.target.blur(); };
+
+// ---- 描画：背景 ----
+const view = { s: 1, x: 0, y: 0, dpr: 1 };
+const bg = document.createElement('canvas');
+function resize() {
+  const w = innerWidth, h = innerHeight; if (!w || !h) return;
+  view.dpr = Math.min(devicePixelRatio || 1, 2);
+  view.s = Math.min(w / W, h / H); view.x = (w - W * view.s) / 2; view.y = (h - H * view.s) / 2;
+  cv.width = bg.width = w * view.dpr; cv.height = bg.height = h * view.dpr;
+  paintBg();
+}
+const toWorld = g => g.setTransform(view.s * view.dpr, 0, 0, view.s * view.dpr, view.x * view.dpr, view.y * view.dpr);
+function shape(g, col, pts) { g.fillStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(...p) : g.moveTo(...p)); g.fill(); }
+function hills(g, col, base, amp, seed, L, R, B) {
+  g.fillStyle = col; g.beginPath(); g.moveTo(L, B);
+  for (let x = L; x <= R + 12; x += 12) g.lineTo(x, base - amp * (Math.sin(x * .0042 + seed) * .55 + Math.sin(x * .0101 + seed * 2.3) * .28 + Math.sin(x * .023 + seed) * .08));
+  g.lineTo(R, B); g.fill();
+}
+function roof(g, x, y, w, h, col, lit) {        // 反りのある瓦屋根
+  g.fillStyle = col; g.beginPath(); g.moveTo(x - w / 2, y);
+  g.quadraticCurveTo(x - w * .28, y - h * .15, x - w * .17, y - h); g.lineTo(x + w * .17, y - h);
+  g.quadraticCurveTo(x + w * .28, y - h * .15, x + w / 2, y); g.quadraticCurveTo(x, y + h * .22, x - w / 2, y); g.fill();
+  g.strokeStyle = lit; g.lineWidth = 3; g.beginPath(); g.moveTo(x - w * .17, y - h); g.lineTo(x + w * .17, y - h); g.stroke();
+}
+function paintBg() {
+  const g = bg.getContext('2d'); toWorld(g);
+  const L = -view.x / view.s - 2, T = -view.y / view.s - 2, R = L + innerWidth / view.s + 4, B = T + innerHeight / view.s + 4;
+  let q = g.createLinearGradient(0, Math.min(T, 0), 0, G - 60);
+  q.addColorStop(0, '#c93a63'); q.addColorStop(.55, '#f5775c'); q.addColorStop(1, '#ffc583');
+  g.fillStyle = q; g.fillRect(L, T, R - L, B - T);
+  g.fillStyle = '#ffe3a6'; g.beginPath(); g.arc(800, 330, 190, 0, 7); g.fill();
+  g.fillStyle = '#fff0c9'; g.beginPath(); g.arc(800, 330, 166, 0, 7); g.fill();
+  for (const [x, y, w, c] of [[960, 250, 330, '#f58a6d'], [640, 395, 300, '#ffb486'], [230, 170, 360, '#dc5566'], [1180, 130, 260, '#d64c66'], [60, 330, 260, '#f99170']]) {
+    g.fillStyle = c; g.beginPath(); g.roundRect(x - w / 2, y, w, 20, 10); g.roundRect(x - w * .3, y - 15, w * .5, 22, 11); g.roundRect(x - w * .1, y + 13, w * .5, 16, 8); g.fill();
+  }
+  hills(g, '#e27570', 455, 70, 1.2, L, R, B); hills(g, '#b9506a', 500, 52, 4.1, L, R, B);
+  // 五重塔
+  const px = 270;
+  for (let i = 0; i < 5; i++) {
+    const y = 520 - i * 58, w = 176 - i * 17;
+    g.fillStyle = '#8d3259'; g.fillRect(px - w * .3, y - 50, w * .6, 54);
+    g.fillStyle = '#ffce7d'; for (const k of [-1, 0, 1]) g.fillRect(px + k * w * .18 - 6, y - 30, 12, 17);
+    roof(g, px, y - 40, w * 1.22, 30, '#672249', '#e2737a');
+  }
+  g.fillStyle = '#672249'; g.fillRect(px - 3, 188, 6, 62); for (let i = 0; i < 4; i++) g.fillRect(px - 10 + i, 200 + i * 10, 20 - i * 2, 4);
+  // 杉木立
+  for (let x = Math.floor(L / 74) * 74; x < R + 60; x += 74) {
+    const n = Math.sin(x * 12.9) * .5 + .5, h = 110 + n * 110, c = x + n * 34;
+    if (c > 480 && c < 1130) continue;
+    for (let i = 0; i < 4; i++) { const y = 566 - h * i * .22, w = 46 - i * 9; shape(g, i % 2 ? '#5e2150' : '#54194a', [[c - w, y], [c, y - h * .42], [c + w, y]]); }
+  }
+  // 大鳥居
+  const t = 800, col = '#a82443', lit = '#e2475a';
+  for (const s of [-1, 1]) { shape(g, col, [[t + s * 128 - 15, 566], [t + s * 116 - 13, 300], [t + s * 116 + 13, 300], [t + s * 128 + 15, 566]]); shape(g, lit, [[t + s * 128 + 7, 566], [t + s * 116 + 6, 300], [t + s * 116 + 13, 300], [t + s * 128 + 15, 566]]); g.fillStyle = '#4a163f'; g.fillRect(t + s * 128 - 19, 540, 38, 28); }
+  g.fillStyle = col; g.fillRect(t - 158, 342, 316, 22); g.fillRect(t - 14, 296, 28, 50);
+  g.fillStyle = lit; g.fillRect(t - 158, 342, 316, 5);
+  g.fillStyle = '#4a163f'; g.beginPath(); g.moveTo(t - 200, 258); g.quadraticCurveTo(t, 292, t + 200, 258); g.lineTo(t + 184, 300); g.quadraticCurveTo(t, 318, t - 184, 300); g.fill();
+  g.fillStyle = lit; g.beginPath(); g.moveTo(t - 186, 292); g.quadraticCurveTo(t, 312, t + 186, 292); g.lineTo(t + 182, 306); g.quadraticCurveTo(t, 324, t - 182, 306); g.fill();
+  // 石垣と石畳
+  g.fillStyle = '#6d2a55'; g.fillRect(L, 558, R - L, B - 558);
+  g.fillStyle = '#8f3f63'; g.fillRect(L, 558, R - L, 7);
+  g.fillStyle = '#4b1c47'; g.fillRect(L, G, R - L, B - G);
+  g.fillStyle = '#d9797a'; g.fillRect(L, G, R - L, 6);
+  g.fillStyle = '#5f2852'; g.fillRect(L, G + 6, R - L, 36);
+  g.strokeStyle = '#4b1c47'; g.lineWidth = 4; g.beginPath();
+  for (let x = Math.floor(L / 118) * 118; x < R; x += 118) { g.moveTo(x, G + 7); g.lineTo(x - 14, G + 42); } g.stroke();
+  g.fillStyle = '#3a1339'; g.fillRect(L, G + 42, R - L, B);
+  g.fillStyle = '#54214c'; for (let y = G + 60, r = 0; y < B; y += 46, r++) for (let x = Math.floor(L / 150) * 150 - (r % 2) * 75; x < R; x += 150) g.fillRect(x, y, 138, 34);
+  // 場外との境の柱
+  for (const x of [WALL_L - 13, WALL_R + 13]) {
+    g.fillStyle = '#c92e47'; g.fillRect(x - 13, G - 250, 26, 256); g.fillStyle = '#f0665f'; g.fillRect(x + (x < 640 ? 5 : -13), G - 250, 8, 256);
+    g.fillStyle = '#331036'; g.fillRect(x - 18, G - 262, 36, 16); g.fillRect(x - 17, G - 18, 34, 24);
+    g.fillStyle = '#fff0dc'; g.fillRect(x - 16, G - 205, 32, 11); for (const k of [-9, 3]) shape(g, '#fff0dc', [[x + k, G - 196], [x + k + 9, G - 196], [x + k + 5, G - 182], [x + k + 11, G - 168], [x + k + 1, G - 168], [x + k + 4, G - 182]]);
+  }
+}
+
+// ---- 描画：障害物 ----
+function drawBlock(b) {
+  const { w, h } = b, g = ctx; g.save(); g.translate(b.x + (b.shake ? Math.sin(b.shake * 90) * 4 : 0), b.y);
+  if (b.type !== 'plank') { g.fillStyle = '#2b123055'; g.fillRect(-14, h - 1, w + 8, 7); }
+  if (b.type === 'stone') {
+    g.fillStyle = '#6c5a7a'; g.beginPath(); g.moveTo(0, h); g.lineTo(0, h * .3); g.quadraticCurveTo(2, 0, w * .25, 0); g.lineTo(w * .8, 0); g.quadraticCurveTo(w, 2, w, h * .35); g.lineTo(w, h); g.fill();
+    shape(g, '#4d3c60', [[0, h], [0, h * .4], [w * .3, h * .5], [w * .42, h]]);
+    g.fillStyle = '#c4a5b1'; g.beginPath(); g.moveTo(w * .2, 0); g.lineTo(w * .8, 0); g.quadraticCurveTo(w, 2, w, h * .35); g.lineTo(w * .88, h * .24); g.lineTo(w * .3, 12); g.fill();
+    g.strokeStyle = '#3d2c50'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * .62, 14); g.lineTo(w * .54, h * .4); g.lineTo(w * .68, h * .62); g.stroke();
+  } else if (b.type === 'lantern') {
+    const m = w / 2;
+    g.fillStyle = '#6c5a7a'; g.fillRect(4, h - 18, w - 8, 18); g.fillRect(m - 12, 62, 24, h - 78); g.fillRect(8, 54, w - 16, 12); g.fillRect(12, 24, w - 24, 32);
+    g.fillStyle = '#4d3c60'; g.fillRect(m - 12, 66, 9, h - 84); g.fillRect(4, h - 18, 16, 18);
+    g.fillStyle = '#ffd981'; g.fillRect(m - 11, 30, 22, 20); g.fillStyle = '#6c5a7a'; g.fillRect(m - 2, 30, 4, 20);
+    g.fillStyle = '#5a4869'; g.beginPath(); g.moveTo(0, 26); g.quadraticCurveTo(m * .7, 18, m - 7, 5); g.lineTo(m + 7, 5); g.quadraticCurveTo(w - m * .7, 18, w, 26); g.fill();
+    g.fillStyle = '#c4a5b1'; g.beginPath(); g.moveTo(m + 7, 5); g.quadraticCurveTo(w - m * .7, 18, w, 26); g.lineTo(w - 8, 26); g.quadraticCurveTo(m + 14, 18, m + 1, 5); g.fill(); g.beginPath(); g.arc(m, 4, 5, 0, 7); g.fill();
+  } else if (b.type === 'crate') {
+    g.fillStyle = '#b8653c'; g.fillRect(0, 0, w, h); g.fillStyle = '#94482f'; for (let i = 1; i < 4; i++) g.fillRect(0, i * h / 4 - 1.5, w, 3);
+    g.strokeStyle = '#d98a52'; g.lineWidth = 10; g.beginPath(); g.moveTo(8, h - 8); g.lineTo(w - 8, 8); g.stroke(); g.strokeRect(5, 5, w - 10, h - 10);
+    g.fillStyle = '#f3b378'; g.fillRect(0, 0, w, 4); g.fillRect(w - 4, 0, 4, h); g.fillStyle = '#7a3529'; g.fillRect(0, 0, 4, h); g.fillRect(0, h - 4, w, 4);
+    if (b.hp < 20) { g.strokeStyle = '#4b1c2c'; g.lineWidth = 3; g.beginPath(); g.moveTo(w * .3, 0); g.lineTo(w * .45, h * .3); g.lineTo(w * .3, h * .5); g.lineTo(w * .55, h * .75); if (b.hp < 11) { g.moveTo(w, h * .3); g.lineTo(w * .7, h * .45); g.lineTo(w * .8, h * .8); } g.stroke(); }
+  } else if (b.type === 'plank') {
+    g.strokeStyle = '#fff0dc'; g.lineWidth = 4; for (const x of [16, w - 16]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, -26); g.stroke(); g.fillStyle = '#c92e47'; g.beginPath(); g.arc(x, -28, 6, 0, 7); g.fill(); }
+    g.fillStyle = '#7a3529'; g.fillRect(10, 8, w - 20, 14); g.fillStyle = '#b8653c'; g.fillRect(0, 0, w, 14); g.fillStyle = '#f3b378'; g.fillRect(0, 0, w, 4);
+  } else {
+    const n = Math.round(w / 21);
+    for (let i = 0; i < n; i++) { const x = i * w / n, k = w / n; shape(g, '#8aa04a', [[x + 3, h], [x + 3, 12], [x + k - 3, 0], [x + k - 3, h]]); shape(g, '#d7dd8b', [[x + k - 8, h], [x + k - 8, 5], [x + k - 3, 0], [x + k - 3, h]]); }
+    g.fillStyle = '#7a3529'; g.fillRect(-3, h - 11, w + 6, 6);
+  }
+  g.restore();
+}
+
+// ---- 描画：キャラ ----
+function limb(x0, y0, x1, y1, len, bend, w, col, tip) {
+  const dx = x1 - x0, dy = y1 - y0, d = Math.hypot(dx, dy) || 1, k = Math.min(1, len * 2 / d);
+  x1 = x0 + dx * k; y1 = y0 + dy * k;
+  const o = Math.sqrt(Math.max(0, len * len - (d * k / 2) ** 2)) * bend;
+  ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo((x0 + x1) / 2 - dy / d * o, (y0 + y1) / 2 + dx / d * o); ctx.lineTo(x1, y1); ctx.stroke();
+  if (tip) { ctx.fillStyle = tip; ctx.beginPath(); ctx.arc(x1, y1, w * .52, 0, 7); ctx.fill(); }
+  return [x1, y1];
+}
+const LOOK = [
+  { skin: '#f7c9a0', leg: '#2c3a78', leg2: '#1f295c', top: '#fffaf2', top2: '#d8cfe0', belt: '#d42a3f', foot: '#fffaf2' },
+  { skin: '#22a39d', leg: '#1d8f8b', leg2: '#126a6c', top: '#22a39d', top2: '#157a7a', belt: '#f3b52e', foot: '#157a7a' },
+];
+function drawFighter(f) {
+  const c = LOOK[f.id], g = ctx, oni = f.id === 1, k = oni ? 1.08 : 1;
+  if (f.inv > 0 && f.hp > 0 && Math.sin(clock * 50) > .3) return;
+  let floor = G; for (const b of blocks) if (b.type !== 'spike' && f.x > b.x && f.x < b.x + b.w && b.y >= f.y - 1) floor = Math.min(floor, b.y);
+  g.fillStyle = '#2b123066'; g.beginPath(); g.ellipse(f.x, floor + 3, Math.max(12, 34 - (floor - f.y) * .08), 6, 0, 0, 7); g.fill();
+
+  g.save(); g.translate(f.x, f.y); g.scale(f.face * k, k);
+  const dead = f.hp <= 0, moving = Math.abs(f.vx) > 40 && f.ground && f.stun <= 0;
+  if (dead) { g.translate(0, f.ground ? -10 : -30); g.rotate(-1.45); g.translate(0, 30); }
+  else if (f.stun > 0) g.rotate(-.24);
+  g.rotate(f.lean);
+  const bob = moving ? Math.abs(Math.sin(f.run)) * 4 : Math.sin(clock * 4 + f.id * 2) * 1.6, hip = -50 + bob * .5, sh = -86 + bob, hd = -107 + bob;
+  let A = [17, 0], B = [-15, 0];
+  if (!f.ground && !dead) { A = [18, -20]; B = [-16, f.vy < 0 ? -2 : -14]; }
+  else if (moving) { const p = f.run * f.face * Math.sign(f.vx); A = [Math.sin(p) * 27, -Math.max(0, Math.cos(p)) * 16]; B = [-Math.sin(p) * 27, -Math.max(0, -Math.cos(p)) * 16]; }
+  if (f.atk) { A = [30, 0]; B = [-22, 0]; if (!f.ground) { A = [24, -16]; B = [-18, -8]; } }
+
+  // 武器の角度（右向き。0 が前、マイナスが上）
+  const sw = clamp((f.atk - .04) / .13, 0, 1), e = 1 - (1 - sw) ** 3, up = f.combo === 1;
+  let ang = -.95 + Math.sin(clock * 4) * .03;
+  if (f.atk) ang = up ? 1.2 - e * 2.9 : f.combo === 2 ? -2.7 + e * 3.7 : -2.3 + e * 3.1;
+  const hand = f.atk ? [Math.cos(ang) * 33 + 4, sh + 8 + Math.sin(ang) * 30] : [23, sh + 27];
+  let off = [-13, sh + 30];
+  if (f.cast) { const a = Math.atan2(Math.sin(f.castAng), Math.cos(f.castAng) * f.face); off = [Math.cos(a) * 42, sh + 6 + Math.sin(a) * 42]; }
+  else if (f.atk) off = [-22, sh + 22];
+
+  // 後ろ側のはちまき / 髪
+  if (!oni) {
+    g.strokeStyle = c.belt; g.lineWidth = 6; g.lineCap = 'round';
+    for (const o of [0, 1]) { g.beginPath(); g.moveTo(-10, hd - 3); const s = Math.abs(f.vx) * .03; g.quadraticCurveTo(-26 - s, hd - 6 + Math.sin(clock * 9 + o) * 5, -42 - s * 1.6, hd + 8 + o * 11 + Math.sin(clock * 9 - 1 + o) * 7 - f.vy * .02); g.stroke(); }
+  }
+  limb(-3, sh + 4, ...off, 23, -.9, oni ? 14 : 12, c.top2, c.skin);
+  limb(-6, hip, B[0], B[1] - 5, 26, -1, oni ? 18 : 17, c.leg2, c.foot);
+  limb(6, hip, A[0], A[1] - 5, 26, -1, oni ? 18 : 17, c.leg, c.foot);
+  // 胴
+  const wd = oni ? 21 : 16;
+  g.fillStyle = c.top; g.beginPath(); g.moveTo(-wd, sh); g.quadraticCurveTo(0, sh - 9, wd, sh); g.lineTo(13, hip + 4); g.lineTo(-13, hip + 4); g.fill();
+  g.fillStyle = c.top2; g.beginPath(); g.moveTo(-wd, sh); g.lineTo(-wd + 9, sh - 3); g.lineTo(-4, hip + 4); g.lineTo(-13, hip + 4); g.fill();
+  if (oni) {
+    g.fillStyle = c.belt; g.beginPath(); g.moveTo(-15, hip - 6); g.lineTo(15, hip - 6); g.lineTo(20, hip + 17); g.lineTo(10, hip + 12); g.lineTo(3, hip + 20); g.lineTo(-7, hip + 12); g.lineTo(-19, hip + 17); g.fill();
+    g.fillStyle = '#3a1339'; for (const [x, y] of [[-11, 0], [-2, 5], [7, -1], [13, 8]]) g.fillRect(x, hip + y, 4, 7);
+    g.strokeStyle = '#157a7a'; g.lineWidth = 2.5; g.beginPath(); g.moveTo(2, sh + 12); g.quadraticCurveTo(10, sh + 16, 16, sh + 10); g.moveTo(5, sh + 21); g.lineTo(13, sh + 21); g.stroke();
+  } else {
+    g.strokeStyle = '#2c3a78'; g.lineWidth = 4; g.beginPath(); g.moveTo(-4, sh - 4); g.lineTo(8, sh + 15); g.lineTo(13, sh - 3); g.stroke();
+    g.fillStyle = c.belt; g.fillRect(-14, hip - 7, 28, 9);
+  }
+  // 頭
+  const hx = 3;
+  if (oni) { // もじゃもじゃの髪と角
+    g.fillStyle = '#fff3df'; for (const [x, y, r] of [[-10, -6, 12], [-14, 6, 10], [0, -13, 11], [9, -11, 8]]) { g.beginPath(); g.arc(hx + x, hd + y, r, 0, 7); g.fill(); }
+  }
+  g.fillStyle = c.skin; g.beginPath(); g.arc(hx, hd, 16, 0, 7); g.fill();
+  if (oni) {
+    shape(g, '#ffd35c', [[hx + 1, hd - 14], [hx + 9, hd - 34], [hx + 12, hd - 11]]); shape(g, '#e59b2a', [[hx - 11, hd - 16], [hx - 8, hd - 33], [hx - 1, hd - 17]]);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(hx + 9, hd - 2, 4.6, 0, 7); g.fill(); g.fillStyle = '#d42a3f'; g.beginPath(); g.arc(hx + 10.5, hd - 1.5, 2.3, 0, 7); g.fill();
+    g.strokeStyle = '#0c4a50'; g.lineWidth = 3.5; g.beginPath(); g.moveTo(hx + 3, hd - 9); g.lineTo(hx + 14, hd - 5); g.stroke();
+    g.fillStyle = '#3a1339'; g.fillRect(hx + 4, hd + 6, 11, 4); shape(g, '#fff', [[hx + 6, hd + 9], [hx + 8, hd + 1], [hx + 10, hd + 9]]);
+  } else {
+    g.fillStyle = '#2b1230'; g.beginPath(); g.arc(hx, hd, 17, Math.PI * .72, Math.PI * 1.86); g.lineTo(hx + 4, hd - 5); g.lineTo(hx - 5, hd - 1); g.fill();
+    g.beginPath(); g.moveTo(hx - 8, hd - 13); g.quadraticCurveTo(hx - 22, hd - 30, hx - 25, hd - 10); g.quadraticCurveTo(hx - 17, hd - 13, hx - 12, hd - 6); g.fill();
+    g.fillStyle = c.belt; g.save(); g.translate(hx, hd - 6); g.rotate(-.06); g.fillRect(-16, -3, 32, 6); g.restore();
+    g.fillStyle = '#2b1230'; g.fillRect(hx + 8, hd - 1, 3.5, 6);
+    g.lineWidth = 2; g.strokeStyle = '#a5583f'; g.beginPath(); g.moveTo(hx + 7, hd + 9); g.lineTo(hx + 12, hd + 8); g.stroke();
+  }
+  // 武器
+  if (!dead) {
+    g.save(); g.translate(...hand); g.rotate(ang);
+    if (oni) {
+      g.fillStyle = '#3a1339'; g.beginPath(); g.moveTo(-10, -4); g.lineTo(18, -5); g.lineTo(62, -11); g.quadraticCurveTo(70, 0, 62, 11); g.lineTo(18, 5); g.lineTo(-10, 4); g.fill();
+      g.fillStyle = '#e8c9b8'; for (const [x, y] of [[28, -3], [40, 4], [40, -6], [52, -3], [55, 6]]) { g.beginPath(); g.arc(x, y, 2.8, 0, 7); g.fill(); }
+    } else {
+      g.fillStyle = '#2c3a78'; g.fillRect(-11, -3, 20, 6); g.fillStyle = '#ffd35c'; g.fillRect(8, -7, 4, 14);
+      g.fillStyle = '#fff'; g.beginPath(); g.moveTo(12, -4); g.quadraticCurveTo(42, -8, 70, -3); g.quadraticCurveTo(42, 1, 12, 3); g.fill();
+      g.strokeStyle = '#8d86b5'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(12, 3); g.quadraticCurveTo(42, 1, 70, -3); g.stroke();
+    }
+    g.restore();
+    limb(4, sh + 4, ...hand, 22, .9, oni ? 15 : 13, c.top, c.skin);
+    // 斬撃の軌跡
+    if (f.atk > .05 && f.atk < .24) {
+      const a0 = up ? 1.2 : f.combo === 2 ? -2.7 : -2.3, fade = clamp((.24 - f.atk) / .1, 0, 1), from = a0 + (ang - a0) * .15;
+      g.globalAlpha = fade * .85; g.fillStyle = oni ? '#ffe08a' : '#fff';
+      g.beginPath(); g.arc(4, sh + 10, 100, from, ang, up); g.arc(12, sh + 10, 66, ang, from, !up); g.fill(); g.globalAlpha = 1;
+    }
+  }
+  g.restore();
+  if (f.flash > 0) { const r = 34 + f.flash * 260; star(f.x - f.face * 6, f.y - 70, r, f.flash * 9, '#ffd35c'); star(f.x - f.face * 6, f.y - 70, r * .62, f.flash * 9, '#fff'); }
+}
+function star(x, y, r, rot, col) {
+  ctx.fillStyle = col; ctx.beginPath();
+  for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  ctx.fill();
+}
+const petals = Array.from({ length: calm ? 0 : 26 }, () => ({ x: rnd(-200, W + 200), y: rnd(-50, G), v: rnd(26, 60), p: rnd(0, 7) }));
+
+function draw(dt) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(bg, 0, 0); toWorld(ctx);
+  if (shake > 0 && !calm) ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
+  for (const b of blocks) if (b.type !== 'spike') drawBlock(b);
+  const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
+  drawFighter(front === P ? E : P); drawFighter(front);
+  for (const b of blocks) if (b.type === 'spike') drawBlock(b);
+  for (const s of shots) {
+    const a = Math.atan2(s.vy, s.vx); ctx.strokeStyle = s.own === P ? '#ffffff88' : '#ffe08a99'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(s.x - Math.cos(a) * 44, s.y - Math.sin(a) * 44); ctx.stroke();
+    star(s.x, s.y, 17, s.t * 26, s.own === P ? '#1f295c' : '#0c4a50'); star(s.x, s.y, 10, s.t * 26, s.own === P ? '#fff' : '#ffd35c');
+  }
+  for (const b of bits) { ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.globalAlpha = 1 - (b.t / b.life) ** 2; ctx.fillStyle = b.col; ctx.fillRect(-b.r / 2, -b.r / 2, b.r, b.r); ctx.restore(); }
+  for (const p of petals) {
+    p.y += p.v * dt; p.x -= p.v * .8 * dt; p.p += dt * 2; if (p.y > G + 20) { p.y = -40; p.x = rnd(0, W + 300); }
+    ctx.fillStyle = '#ffd9d6'; ctx.beginPath(); ctx.ellipse(p.x + Math.sin(p.p) * 14, p.y, 6, 2 + Math.abs(Math.sin(p.p)) * 2.5, p.p * .6, 0, 7); ctx.fill();
+  }
+}
+const seen = {};
+function put(id, key, val, fn) { if (seen[id + key] !== val) { seen[id + key] = val; fn($(id), val); } }
+function hud() {
+  const wide = (el, v) => el.style.transform = `scaleX(${v})`;
+  const dots = (n, max) => Array.from({ length: max }, (_, i) => `<b class="${i < n ? 'on' : ''}"></b>`).join('');
+  fighters.forEach((f, i) => {
+    put('h' + i, 'w', (f.hp / 100).toFixed(3), wide); put('g' + i, 'w', (Math.max(f.hp, f.ghost) / 100).toFixed(3), wide);
+    put('w' + i, 'n', f.wins, (el, v) => el.innerHTML = dots(v, 2)); put('a' + i, 'n', f.ammo, (el, v) => el.innerHTML = dots(v, MAX_AMMO));
+  });
+  put('time', 't', Math.ceil(timer), (el, v) => el.textContent = v);
+}
+
+// ---- 起動 ----
+try { const v = localStorage.getItem('duel-level'); if (LEVELS[v]) $('lv' + v).checked = true; } catch {}
+const STEP = 1 / 120; let last = 0, acc = 0;
+function frame(now) {
+  const dt = Math.min(.05, (now - last) / 1000 || 0); last = now;
+  if (!paused) { acc += dt; while (acc >= STEP) { update(STEP); acc -= STEP; } }
+  draw(paused ? 0 : dt); hud(); requestAnimationFrame(frame);
+}
+addEventListener('resize', resize); resize(); requestAnimationFrame(frame);
+</script>
+</body>
+</html>
