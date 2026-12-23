@@ -15,7 +15,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crossh
 [hidden]{display:none!important}
 
 .hud{position:fixed;top:0;left:0;right:0;max-width:1240px;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:start;pointer-events:none}
-.side{display:grid;gap:5px}
+.side{display:grid;gap:5px}.side .bar{order:-2}.side .info{order:-1}
 .bar{height:24px;background:var(--ink);border:3px solid var(--ink);border-radius:4px;position:relative;overflow:hidden}
 .bar i{position:absolute;inset:0;transform-origin:left;background:#fff}
 .bar i+i{background:var(--red)}
@@ -32,10 +32,16 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:crossh
 .info{display:flex;align-items:center;gap:10px;color:var(--paper);font-weight:700;text-shadow:0 1px 3px #2b1230cc}
 .foe .info{flex-direction:row-reverse}
 .wins,.ammo{display:flex;gap:5px}
-.wins b{width:15px;height:15px;border-radius:50%;border:3px solid var(--ink);background:#2b123066}
-.wins b.on{background:#ffe08a}
-.ammo b{width:13px;height:13px;border-radius:50%;background:#2b123077}
-.ammo b.on{background:#4fd6a0;box-shadow:inset 0 0 0 3px #fff}
+.wins b{width:26px;height:26px;display:grid;place-items:center;border-radius:4px;border:2px dashed #fff6ec88;background:#2b123066;font:400 15px/1 var(--disp);color:#0000;text-shadow:none}
+.wins b::before{content:"勝"}
+.wins b.on{border:2px solid var(--ink);background:#ffe08a;color:var(--red)}
+.line{display:flex;align-items:center;gap:8px}.foe .line{flex-direction:row-reverse}
+.line>span:first-child{width:46px;flex:none;white-space:nowrap;font-weight:700;font-size:14px;line-height:18px;color:var(--paper);text-shadow:0 1px 3px #2b1230}
+.foe .line>span:first-child{text-align:right}
+.ammo{gap:9px;padding:0 4px}
+.ammo b{width:14px;height:14px;border-radius:50% 50% 50% 0;transform:rotate(45deg);background:#2b123099}   /* しずく形。尾が後ろ */
+.foe .ammo b{transform:rotate(-135deg)}
+.ammo b.on{background:radial-gradient(circle at 58% 42%,#fff 0 26%,#4fd6a0 30%);box-shadow:0 0 0 2px var(--ink)}.foe .ammo b.on{background:radial-gradient(circle at 58% 42%,#fff 0 26%,#ff7a3c 30%)}
 #time{font:400 34px/46px var(--disp);width:72px;text-align:center;background:var(--ink);color:var(--paper);border-radius:6px}
 .tools{position:fixed;right:max(16px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:flex;gap:8px}
 button{font:700 16px/1.2 inherit;font-family:inherit;min-height:44px;padding:8px 18px;border:0;border-radius:6px;background:var(--ink);color:var(--paper);cursor:pointer}
@@ -78,11 +84,11 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 <canvas id="cv" aria-label="格闘ゲームの画面"></canvas>
 
 <div class="hud" id="hud" hidden>
-  <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div><div class="gauge drive" id="q0"><i id="s0"></i></div><div class="gauge super" id="u0"><i id="v0"></i></div>
-    <div class="info"><span>ハヤテ</span><span class="wins" id="w0"></span><span class="ammo" id="a0"></span></div></div>
+  <div class="side me"><div class="bar"><i id="g0"></i><i id="h0"></i></div><div class="line"><span>気力</span><div class="gauge drive" id="q0"><i id="s0"></i></div></div><div class="line"><span>超必殺</span><div class="gauge super" id="u0"><i id="v0"></i></div></div><div class="line"><span>風弾</span><span class="ammo" id="a0"></span></div>
+    <div class="info"><span>ハヤテ</span><span class="wins" id="w0"></span></div></div>
   <div id="time">60</div>
-  <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div><div class="gauge drive" id="q1"><i id="s1"></i></div><div class="gauge super" id="u1"><i id="v1"></i></div>
-    <div class="info"><span>青鬼</span><span class="wins" id="w1"></span><span class="ammo" id="a1"></span></div></div>
+  <div class="side foe"><div class="bar"><i id="g1"></i><i id="h1"></i></div><div class="line"><span>気力</span><div class="gauge drive" id="q1"><i id="s1"></i></div></div><div class="line"><span>超必殺</span><div class="gauge super" id="u1"><i id="v1"></i></div></div><div class="line"><span>鬼火</span><span class="ammo" id="a1"></span></div>
+    <div class="info"><span>青鬼</span><span class="wins" id="w1"></span></div></div>
 </div>
 <div id="call" aria-live="polite"></div>
 
