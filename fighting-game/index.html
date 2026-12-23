@@ -274,39 +274,40 @@ const scaling = (n, base = 0) => Math.max(.1, SCALE[Math.min(n, SCALE.length - 1
 // ---- カゲロウ：手足が伸び、蒼い炎と瞬間移動で戦う。数字の書き方はハヤテと同じ ----
 // long=伸ばした手足にも攻撃が当たる, slide=滑り込む速さ, solo=連打できない, dive=急降下 [横, 縦]
 const YF = (s, a, r, hit, block, tx, ty, m) => move(F(s, a, r, hit, block, { reach: Math.abs(tx) + 14, push: 180, drive: .5, art: T(66), hit: [m.part || 'fist', tx, ty], ...m }));
+// pray=合掌, twin=両腕で突く, whirl=回って蹴る, lay=体の倒し方（＋で前）, rear=背中側に届く距離（めくり）
 // near=しゃがんだ相手に、floor=立っている相手に届く距離（省けば reach と同じ）, prof=地を這うほど低くなる間 [F, F, ...], spike=空中の相手を叩き落とす
 const LONG = { long: true, top: 112, bottom: 30, nc: true, sound: 1700 }, YLOW = { ...LOW, duck: true };
 const YK = {
   STAND: [
-    YF(4, 3, 8, 4, -1,   60, -84,  { dmg: 3, st: .2, reach: 84, step: 60, drive: .25, sound: 3200 }),
+    YF(4, 3, 8, 4, -1,   56, -70,  { part: 'chop', dmg: 3, st: .2, reach: 84, step: 60, drive: .25, sound: 3200 }),
     YF(14, 3, 19, 0, -5, 325, -82, { ...LONG, dmg: 7 }),
-    YF(16, 4, 27, -6, -11, 402, -80, { ...LONG, near: 293, dmg: 10, drive: .75, pdown: true, lift: 420, sound: 1200 }),
+    YF(16, 4, 27, -6, -11, 402, -80, { ...LONG, twin: true, near: 293, dmg: 10, drive: .75, pdown: true, lift: 420, sound: 1200 }),
   ],
   STAND_K: [
-    YF(9, 4, 11, 2, -6,  151, -46, { ...LONG, part: 'kick', dmg: 3, st: .2, drive: .25, nc: false, solo: true, bottom: 8 }),
-    YF(12, 3, 18, -2, -6, 266, -70, { ...LONG, part: 'kick', dmg: 6 }),
-    YF(17, 3, 20, 3, -6, 368, -116, { ...LONG, part: 'kick', dmg: 8, drive: .75, nc: false, near: 120, top: 190, bottom: 60, sound: 1200 }),
+    YF(9, 4, 11, 2, -6,  151, -26, { ...LONG, part: 'kick', dmg: 3, st: .2, drive: .25, nc: false, solo: true, bottom: 8 }),
+    YF(12, 3, 18, -2, -6, 266, -48, { ...LONG, pray: true, bottom: 10, part: 'kick', dmg: 6 }),
+    YF(17, 3, 20, 3, -6, 368, -116, { ...LONG, pray: true, whirl: true, part: 'kick', dmg: 8, drive: .75, nc: false, near: 120, top: 190, bottom: 60, sound: 1200 }),
   ],
   CROUCH: [
     YF(5, 3, 9, 4, -1,   74, -76,  { dmg: 3, st: .2, reach: 98, top: 84, step: 30, drive: .25, duck: true, sound: 3200 }),
     YF(12, 3, 16, 0, -4, 201, -70, { ...LONG, dmg: 6, top: 84, nc: false, duck: true }),
-    YF(19, 4, 20, 3, -8, 321, -38, { ...LONG, ...YLOW, prof: [8, 36], dmg: 8, whiff: 4, drive: .75, sound: 1200 }),
+    YF(19, 4, 20, 3, -8, 321, -20, { ...LONG, ...YLOW, lay: .8, prof: [11, 46], dmg: 8, whiff: 4, drive: .75, sound: 1200 }),
   ],
   CROUCH_K: [
-    YF(4, 7, 16, -5, -10, 78, -10, { ...YLOW, part: 'kick', dmg: 2, st: .2, drive: .25, nc: true, solo: true, slide: 330 }),
-    YF(10, 13, 14, -3, -10, 82, -10, { ...YLOW, part: 'kick', dmg: 5, st: .2, nc: true, slide: 520, prof: [6, 24] }),
-    YF(12, 16, 20, D, -16, 112, -10, { ...YLOW, part: 'kick', dmg: 9, hard: true, drive: .75, nc: true, prof: [8, 39], slide: 690, sound: 1200 }),
+    YF(4, 7, 16, -5, -10, 78, -10, { ...YLOW, part: 'kick', dmg: 2, st: .2, drive: .25, nc: true, solo: true, slide: 330, lay: -.45 }),
+    YF(10, 13, 14, -3, -10, 82, -10, { ...YLOW, part: 'kick', dmg: 5, st: .2, nc: true, slide: 520, prof: [10, 30], lay: -.7 }),
+    YF(12, 16, 20, D, -16, 112, -10, { ...YLOW, part: 'kick', dmg: 9, hard: true, drive: .75, nc: true, prof: [8, 39], lay: -.95, slide: 690, sound: 1200 }),
   ],
   // ←＋ボタン と ↙＋ボタン：手足を伸ばさない近い技。キーは [PかK][強さ]
   BACK: {
     P1: YF(8, 6, 16, 2, -3,    34, -140, { dmg: 7, reach: 74, top: 195, bottom: 40, step: 40 }),
     P2: YF(14, 7, 29, -9, -16, 262, -190, { ...LONG, dmg: 9, reach: 283, near: 0, floor: 160, top: 250, bottom: 60, nc: false, drive: .75, sound: 1200 }),
-    K1: YF(7, 4, 17, 3, 0,     54, -72,  { part: 'kick', dmg: 6, reach: 82, step: 90 }),
-    K2: YF(14, 6, 20, 0, -9,   46, -150, { part: 'kick', dmg: 10, reach: 96, top: 205, step: 80, prof: [10, 13, 33, 38], nc: true, drive: .75, sound: 1200 }),
+    K1: YF(7, 4, 17, 3, 0,     54, -72,  { pray: true, part: 'kick', dmg: 6, reach: 82, step: 90 }),
+    K2: YF(14, 6, 20, 0, -9,   46, -150, { part: 'kick', dmg: 10, reach: 75, top: 205, step: 80, lay: -.4, prof: [10, 13, 33, 38], nc: true, drive: .75, sound: 1200 }),
   },
   LOWBACK: {
-    P2: YF(10, 4, 20, 3, -3,   66, -72,  { dmg: 8, reach: 100, top: 84, step: 60, duck: true, drive: .75, sound: 1300 }),
-    K0: YF(5, 3, 10, 1, -3,    56, -12,  { ...YLOW, part: 'kick', dmg: 2, st: .2, reach: 84, drive: .25, nc: true }),
+    P2: YF(10, 4, 20, 3, -3,   141, -66, { dmg: 8, reach: 155, top: 84, step: 60, duck: true, drive: .75, sound: 1300 }),
+    K0: YF(5, 3, 10, 1, -3,    77, -12,  { ...YLOW, part: 'kick', dmg: 2, st: .2, reach: 105, drive: .25, nc: true }),
     K1: YF(8, 3, 20, -3, -7,   84, -12,  { ...YLOW, part: 'kick', dmg: 5, st: .2, reach: 122 }),
     K2: YF(9, 3, 22, D, -7,    94, -8,   { ...YLOW, part: 'kick', dmg: 9, reach: 134, nc: true, drive: .75, sound: 1300 }),
   },
@@ -316,13 +317,13 @@ const YK = {
     { from: 12, to: 16, dmg: 8, spike: true, bottom: -72, reach: 181, stun: 28, lock: 21, push: 190, drive: .75, sound: 1300, long: true, hit: ['fist', 167, 8] },
   ].map(m => move({ ...AIRBORNE, bottom: -60, end: 90, art: T(50), ...m })),
   AIR_K: [
-    { from: 5, to: 9, dmg: 3, st: .2, reach: 103, stun: 20, lock: 15, push: 120, drive: .25, sound: 3200, long: true, hit: ['kick', 89, -22] },
+    { from: 5, to: 9, dmg: 3, st: .2, reach: 103, rear: 34, stun: 20, lock: 15, push: 120, drive: .25, sound: 3200, long: true, hit: ['kick', 89, -22] },
     { from: 10, to: 16, dmg: 5, bottom: -78, reach: 191, stun: 24, lock: 18, push: 150, drive: .5, long: true, hit: ['kick', 177, 26] },
     { from: 9, to: 19, dmg: 8, near: 92, top: 130, bottom: 10, reach: 319, stun: 31, lock: 22, push: 190, drive: .75, sound: 1300, long: true, hit: ['kick', 305, -88] },
   ].map(m => move({ ...AIRBORNE, bottom: -60, end: 90, art: T(50), ...m })),
   DIVE: {
     P: move({ ...AIRBORNE, from: 9, to: 118, end: 120, dmg: 5, reach: 44, top: 110, stun: 26, lock: 19, push: 150, drive: .5, sound: 900, land: 9, dive: [560, 620], art: T(50), hit: ['fist', 30, -30] }),
-    K: [[300, 900], [430, 820], [600, 720]].map(dive => move({ ...AIRBORNE, from: 8, to: 118, end: 120, dmg: 5, reach: 46, top: 100, stun: 26, lock: 19, push: 150, drive: .5, sound: 900, land: 11, landHit: 6, dive, art: T(50), hit: ['kick', 40, -2] })),
+    K: [[600, 720], [430, 820], [300, 900]].map(dive => move({ ...AIRBORNE, from: 8, to: 118, end: 120, dmg: 5, reach: 46, top: 100, stun: 26, lock: 19, push: 150, drive: .5, sound: 900, land: 11, landHit: 6, dive, art: T(50), hit: ['kick', 40, -2] })),
   },
 };
 // 弾の書き方: 発生, 全体, ヒット時の有利, ガード時の有利（密着で当てたとき）
@@ -627,7 +628,7 @@ function canSwing(f, power) {
 }
 // 地上の通常技 → 必殺技・疾走
 function canSpecial(f, sp) {
-  if (f.ch === 2 && ['comet', 'float', 'warp'].includes(sp)) return !f.atk && (sp === 'comet' ? f.leap && !f.ground && G - f.y > 40 : (f.ground || f.leap) && !(sp === 'float' && f.floated));
+  if (f.ch === 2 && ['comet', 'float', 'warp'].includes(sp)) return (!f.atk || (f.move.toDive && f.touched)) && (sp === 'comet' ? f.leap && !f.ground && G - f.y > 40 : (f.ground || f.leap) && !(sp === 'float' && f.floated));
   if (sp === 'spin') return f.ground ? !!f.atk && !!f.move.toSpin && inTime(f, 'next') : f.leap && !f.atk && f.vx * f.face > 0;   // 前ジャンプ中か、飛び回しから
   if (!f.atk) return f.ground;
   if (sp === 'charge' && f.move.toCharge && inTime(f, 'next')) return true;
@@ -946,7 +947,7 @@ function threatened(f, foe) {
   return shots.some(s => s.own === foe && (f.x - s.x) * s.vx > 0 && Math.hypot(s.x - f.x, s.y - f.y + 60) < 230);
 }
 function swingHits(f, foe) {
-  const a = f.x - f.face * (f.move.both ? f.move.reach : 8), b = f.x + f.face * (foe.crouch ? f.move.near ?? f.move.reach : foe.ground ? f.move.floor ?? f.move.reach : f.move.reach), x0 = Math.min(a, b), x1 = Math.max(a, b);
+  const a = f.x - f.face * (f.move.both ? f.move.reach : f.move.rear ?? 8), b = f.x + f.face * (foe.crouch ? f.move.near ?? f.move.reach : foe.ground ? f.move.floor ?? f.move.reach : f.move.reach), x0 = Math.min(a, b), x1 = Math.max(a, b);
   const y0 = f.y - f.move.top, y1 = f.y - f.move.bottom;
   shots = shots.filter(s => {
     if (s.own === f || s.big || (f.move.sp !== 'whirl' && f.move.sp !== 'flame') || s.x < x0 || s.x > x1 || s.y < y0 || s.y > y1) return true;
@@ -1655,13 +1656,18 @@ function drawFighter(f) {
   if (!oni) {                                                // 素手の構えと、突き・蹴り
     hand = [28, sh + 15]; off = [15, sh + 24];
     if (f.atk) {
-      const [part, tx, ty] = m.hit, q = e * back, wind = f.atk < m.from ? Math.min(1, f.atk / m.from) : 0, to = (p, x, y) => [p[0] + (x - p[0]) * q, p[1] + (y - p[1]) * q];
+      const q = e * back, wind = f.atk < m.from ? Math.min(1, f.atk / m.from) : 0, lay = kg && m.lay ? m.lay * (f.atk < m.from ? Math.min(1, wind * 1.6) : back) : 0, part = m.hit[0];
+      const tx = m.hit[1] * Math.cos(lay) + m.hit[2] * Math.sin(lay), ty = m.hit[2] * Math.cos(lay) - m.hit[1] * Math.sin(lay);   // 体を倒しても、手足の先は同じ所に届かせる
+      if (lay) g.rotate(lay);
+      if (kg && m.whirl && wind) { const t = Math.cos(wind * Math.PI * 2); g.scale(Math.abs(t) < .3 ? .3 * (Math.sign(t) || 1) : t, 1); }
+      const to = (p, x, y) => [p[0] + (x - p[0]) * q, p[1] + (y - p[1]) * q];
       g.translate(q * 10 - wind * 5, 0);
-      if (part === 'kick') { kicking = Math.max(.01, q); A = to([16 - wind * 10, f.ground ? -14 - wind * 14 : -24], tx, ty); g.rotate(-.13 * q * (f.duck < .5 ? 1 : .4)); off = [-4, sh + 22]; hand = [22, sh + 18]; }
+      if (part === 'kick') { kicking = Math.max(.01, q); A = to([16 - wind * 10, f.ground ? -14 - wind * 14 : -24], tx, ty); if (!lay && !(kg && m.long)) g.rotate(-.13 * q * (f.duck < .5 ? 1 : .4)); off = [-4, sh + 22]; hand = [22, sh + 18]; if (lay < 0) { off = [-30, sh + 34]; hand = [-20, sh + 38]; } if (kg && m.pray) { off = [15, sh + 9]; hand = [19, sh + 9]; } }
       else {
         punching = q; off = [15 - q * 22, sh + 24];
-        hand = part === 'chop' ? to([4 + wind * 8, sh - 10 - wind * 38], tx, ty) : to([20 - wind * 18, sh + 20], tx, ty + f.duck * (kg ? 10 : 26));
-        g.rotate((part === 'chop' ? .16 : ty < -120 ? -.08 : .1) * q);
+        hand = part === 'chop' ? to([4 + wind * 8, sh - 10 - wind * 38], tx, ty) : to([20 - wind * 18, sh + 20], tx, ty + (lay ? 0 : f.duck * (kg ? 10 : 26)));
+        if (kg && m.twin) off = [hand[0] - 10 * q, hand[1] - 15 * q + Math.sin(clock * 30) * 3 * q];
+        if (!lay && !(kg && m.long)) g.rotate((part === 'chop' ? .16 : ty < -120 ? -.08 : .1) * q);
       }
       if (part === 'fist' && ty < -120) g.translate(0, -16 * q);
     }
@@ -1675,7 +1681,9 @@ function drawFighter(f) {
   if (f.atk && oni) off = [-22, sh + 22];
 
   if (kg && f.float > 0 || kg && f.atk && m.sp === 'float' && !f.ground) { if (!kicking) { A = [10 + Math.sin(clock * 3) * 3, -10]; B = [-14 + Math.sin(clock * 3 + 1) * 3, -16]; } }
-  if (kg && f.atk && m.dive) { if (m.hit[0] === 'kick') g.rotate(-.35); else g.rotate(1.25); }
+  if (kg && f.atk && m.dive) { const t = f.atk > m.from ? Math.cos(clock * 34) : 1;      // きりもみしながら突っ込む
+    if (m.hit[0] === 'kick') { if (f.atk > m.from && !f.touched) { g.rotate(-Math.atan2(m.dive[0], m.dive[1])); A = [4, 6]; B = [-4, 2]; kicking = 0; } else g.rotate(-.35); } else g.rotate(1.25);
+    g.scale(Math.abs(t) < .4 ? .4 * (Math.sign(t) || 1) : t, 1); }
   // 後ろになびく襟巻き
   if (!oni && !kg) {
     g.strokeStyle = c.band; g.lineWidth = 6; g.lineCap = 'round';
@@ -1743,11 +1751,11 @@ function drawFighter(f) {
       fist(limb(4, sh + 4, ...hand, 22 + punching * 8, .9, 14, c.top, c.skin, true), c, 1 + punching * .25);
     }
     // 攻撃の軌跡
-    if (f.atk > m.from - .02 && f.atk < m.to + .07 && m.sp !== 'charge' && !(kg && (m.sp || m.dive || m.slide)) && !(!oni && (m.sp === 'whirl' || m.sp === 'spin' || m.sp === 'storm'))) {
+    if (f.atk > m.from - .02 && f.atk < m.to + .07 && m.sp !== 'charge' && !(kg && (m.sp || m.dive || m.slide || (m.lay && !m.long))) && !(!oni && (m.sp === 'whirl' || m.sp === 'spin' || m.sp === 'storm'))) {
       const fade = clamp((m.to + .07 - f.atk) / .1, 0, 1);
       g.globalAlpha = fade * (oni ? .85 : .5); g.fillStyle = oni ? '#ffe08a' : '#fff'; g.beginPath();
       if (kg && m.long) {                                    // 手足の先ではじける衝撃
-        const x = m.hit[1] + 8, y = m.hit[2] + f.duck * (m.hit[0] === 'fist' ? 10 : 0); for (let i = 0; i < 5; i++) { const a = -1.2 + i * .6, q = 14 + e * 26; g.moveTo(x + Math.cos(a - .12) * q, y + Math.sin(a - .12) * q); g.lineTo(x + Math.cos(a) * (q + 22), y + Math.sin(a) * (q + 22)); g.lineTo(x + Math.cos(a + .12) * q, y + Math.sin(a + .12) * q); }
+        const l = m.lay || 0, x = m.hit[1] * Math.cos(l) + m.hit[2] * Math.sin(l) + 8, y = m.hit[2] * Math.cos(l) - m.hit[1] * Math.sin(l) + (l ? 0 : f.duck * (m.hit[0] === 'fist' ? 10 : 0)); for (let i = 0; i < 5; i++) { const a = -1.2 + i * .6, q = 14 + e * 26; g.moveTo(x + Math.cos(a - .12) * q, y + Math.sin(a - .12) * q); g.lineTo(x + Math.cos(a) * (q + 22), y + Math.sin(a) * (q + 22)); g.lineTo(x + Math.cos(a + .12) * q, y + Math.sin(a + .12) * q); }
       } else if (!oni && m.hit[1] > 30 && m.hit[0] !== 'chop') {
         const [, tx, ty0] = m.hit, ty = ty0 + (m.hit[0] === 'fist' ? f.duck * 26 : 0), y0 = m.hit[0] === 'kick' ? hip : sh + 10, dx = tx - 6, dy = ty - y0, d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d, w = 9 + f.power * 4, R = m.sp === 'rise' ? 1.12 : (m.reach + 16) / tx;
         g.moveTo(6 + dx * .35 + nx * w, y0 + dy * .35 + ny * w); g.quadraticCurveTo(6 + dx * R * .8 + nx * w, y0 + dy * R * .8 + ny * w, 6 + dx * R, y0 + dy * R);
