@@ -51,6 +51,7 @@ h1,h2{font:400 clamp(34px,6vw,50px)/1.05 var(--disp);margin:0 0 8px}
 p{margin:0 0 14px}
 dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 14px;margin:0 0 10px;align-items:center}
 dt{display:flex;gap:4px}dd{margin:0}
+@media(min-width:900px){.panel>div:has(#padHelp:not([hidden])){width:800px}#padHelp{grid-template-columns:auto minmax(0,1fr) auto minmax(0,1.05fr);gap:5px 12px}}
 kbd{font:700 14px/24px inherit;font-family:inherit;min-width:28px;padding:0 8px;text-align:center;border:2px solid var(--ink);border-bottom-width:4px;border-radius:5px;background:#fff}
 fieldset{border:0;padding:0;margin:0 0 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 legend{font-weight:700;padding:0 0 4px}
@@ -101,11 +102,14 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>後ろ</kbd></dt><dd>相手と反対に入れるとガード</dd>
   </dl>
   <dl id="padHelp" hidden>
-    <dt><kbd>左スティック</kbd></dt><dd>移動。上でジャンプ、下でしゃがみ</dd>
+    <dt><kbd>左スティック</kbd></dt><dd>移動、ジャンプ、しゃがみ</dd>
     <dt><kbd>左</kbd><kbd>下</kbd></dt><dd>弱パンチと弱キック。<b>同時で投げ</b></dd>
     <dt><kbd>上</kbd></dt><dd>中キック</dd>
     <dt><kbd>R1</kbd><kbd>R2</kbd></dt><dd>強パンチと強キック</dd>
     <dt><kbd>右</kbd></dt><dd>風弾。自動で狙う</dd>
+    <dt><kbd>前＋右</kbd></dt><dd>突風蹴り。一気に踏み込む</dd>
+    <dt><kbd>下＋右</kbd></dt><dd>天つ風。出始め無敵の対空</dd>
+    <dt><kbd>後ろ＋右</kbd></dt><dd>つむじ風。弾を消して押し返す</dd>
     <dt><kbd>後ろ</kbd></dt><dd>ガード。下段は斜め下で防ぐ</dd>
     <dt><kbd>しゃがみ</kbd></dt><dd>R1で対空、R2で足払い</dd>
     <dt><kbd>前＋中</kbd></dt><dd>中段。しゃがみガードを崩す</dd>
@@ -171,6 +175,13 @@ const AIR = [
   { from: 6, to: 13, end: 60, dmg: 7,  reach: 86, stun: 23, lock: 16, push: 150, drive: .5,  art: { arc: [-1.9, 1.3], R: 96 }, hit: ['kick', 62, -26] },
   { from: 9, to: 15, end: 60, dmg: 10, reach: 98, stun: 28, lock: 19, push: 190, drive: .75, sound: 1300, art: { arc: [-2.4, 1.5], R: 110 }, hit: ['kick', 74, -14] },
 ].map(m => move({ guard: 'high', bottom: -26, air: true, ...m }));
+// 必殺技（右ボタン＋方向）。name=[ハヤテ, 青鬼], safe=出始めの無敵時間, lift=ダウンさせるときの浮き
+const SPECIAL = {
+  rush:  { name: ['突風蹴り', '鬼突進'], from: 14, to: 23, end: 46, dmg: 12, reach: 92, stun: 30, lock: 18, push: 200, drive: 1, sound: 1100, down: true, lift: 340, art: { thrust: 66, tilt: 0, wide: true }, hit: ['kick', 78, -68] },
+  rise:  { name: ['天つ風', '鬼昇り'], from: 5, to: 17, end: 58, dmg: 13, reach: 82, top: 178, stun: 30, lock: 20, push: 170, drive: 1, sound: 1700, down: true, lift: 560, safe: 9, art: { arc: [1.2, -1.9], R: 122 }, hit: ['kick', 34, -142] },
+  whirl: { name: ['つむじ風', '鬼回し'], from: 7, to: 24, end: 42, dmg: 9, reach: 104, top: 142, stun: 30, lock: 16, push: 430, drive: .75, sound: 900, art: { arc: [-2.6, 3.4], R: 116 }, hit: ['fist', 46, -72] },
+};
+for (const k in SPECIAL) SPECIAL[k] = { ...move(SPECIAL[k]), sp: k, safe: (SPECIAL[k].safe || 0) / 60 };
 const SHOT_V = 560;                                          // 風弾の速さ
 const DUCK = 80;                                             // しゃがんだときの身長
 const tall = f => f.crouch ? DUCK : FH;
@@ -196,11 +207,11 @@ const DRIVE = { max: 6, regen: .35, burnRegen: .5, guardShot: .25, impactGuard: 
 const IMPACT = { cost: 1, hit: 26 / 60, off: 29 / 60, end: 62 / 60, reach: 118, armor: 2, dmg: 9, crumple: 1.1, stun: 1.8, wall: 240 };
 const PARRY = { perfect: .1, recover: .4 };
 const COUNTER = 1.2, PUNISH_THROW = 1.7;
-// think=判断の間隔, guard=ガード率, grab=投げる率, tech=投げ抜け率, read=下段・中段を見切る率, mix=下段や中段を混ぜる率, di=インパクトを返す率, dodge=回避率, aim=狙いのぶれ, hit=攻撃する確率, dmg=与ダメージ倍率
+// think=判断の間隔, guard=ガード率, grab=投げる率, tech=投げ抜け率, read=下段・中段を見切る率, mix=下段や中段を混ぜる率, di=インパクトを返す率, dodge=回避率, aim=狙いのぶれ, hit=攻撃する確率, sp=必殺技を使う確率, dmg=与ダメージ倍率
 const LEVELS = [
-  { think: .42, guard: 0,   grab: .04, tech: 0,  read: 0,   mix: .1,  di: 0,   dodge: .15, aim: .2,  hit: .4,  dmg: .7 },
-  { think: .24, guard: .15, grab: .15, tech: .2, read: .55, mix: .25, di: .2,  dodge: .45, aim: .09, hit: .65, dmg: .9 },
-  { think: .12, guard: .4,  grab: .3,  tech: .5, read: .85, mix: .4,  di: .55, dodge: .8,  aim: .03, hit: .9,  dmg: 1.05 },
+  { think: .42, guard: 0,   grab: .04, tech: 0,  read: 0,   mix: .1,  di: 0,   dodge: .15, aim: .2,  hit: .4,  sp: .1, dmg: .7 },
+  { think: .24, guard: .15, grab: .15, tech: .2, read: .55, mix: .25, di: .2,  dodge: .45, aim: .09, hit: .65, sp: .35, dmg: .9 },
+  { think: .12, guard: .4,  grab: .3,  tech: .5, read: .85, mix: .4,  di: .55, dodge: .8,  aim: .03, hit: .9,  sp: .6, dmg: 1.05 },
 ];
 
 // ---- 状態 ----
@@ -216,7 +227,7 @@ function fighter(id, x, face) {
     guard: false, brace: false, drive: DRIVE.max, burn: false, gwait: 0, block: 0, broken: 0,
     grab: 0, hold: 0, held: false, toss: 1, tilt: 0, open: false,
     imp: 0, armor: 0, parry: 0, parryOk: false, recover: 0, pre: 0, preDir: 0, leap: false,
-    ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, throw: 0, impact: 0, ang: null, guard: false, parry: false },
+    ctl: { l: false, r: false, jump: 0, down: false, over: false, kick: false, melee: 0, power: null, shoot: 0, sp: null, throw: 0, impact: 0, ang: null, guard: false, parry: false },
     ai: { t: 0, plan: 'close', planT: 0, guardT: 0, saw: null, chained: false, held: false, imp: false, back: 0, duck: 0, low: false } };
 }
 const [P, E] = fighters = [fighter(0, 160, 1), fighter(1, W - 160, -1)];
@@ -364,7 +375,7 @@ function damage(f, dmg, dir, kind, x, y) {
   if (crumple) { f.broken = f.stun; f.chain = 0; }            // その場に崩れて追撃できる
   if (heavy) { f.vy = -430; f.ground = false; f.inv = .95; f.chain = 0; f.broken = 0; }
   if (kind === 'melee' && move.down && !heavy) {              // 足払いはダウンさせる
-    f.vx = dir * 170; f.vy = -300; f.ground = false; f.stun = .7; f.inv = .95; f.chain = 0;
+    f.vx = dir * 170; f.vy = -(move.lift || 300); f.ground = false; f.stun = .7; f.inv = .95; f.chain = 0;
   }
   stop = (ko ? STOP.ko : crumple ? STOP.impact : heavy ? STOP.launch : kind !== 'melee' ? STOP.shot : STOP.melee[foe.power]) / 60 + open * 3 / 60;
   shake = heavy || crumple ? 13 : 6;
@@ -386,11 +397,15 @@ function canSwing(f, power) {
   return power === null ? f.power < 2 : power > f.power || (power === 0 && f.power === 0);
 }
 
+// 地上の通常技が当たるかガードされたら、必殺技でキャンセルできる
+function canSpecial(f) { return !f.atk || (f.touched && !f.move.air && !f.move.sp); }
+
 // ---- キャラの更新 ----
 function step(f, foe, dt) {
   const c = f.ctl, live = mode === 'fight';
   for (const k of ['stun', 'inv', 'chainT', 'comboT', 'flash', 'cast', 'coyote', 'gwait', 'block', 'lock', 'broken', 'recover']) f[k] = Math.max(0, f[k] - dt);
   for (const k of ['jump', 'melee', 'shoot', 'throw', 'impact']) c[k] = Math.max(0, c[k] - dt);
+  if (!c.shoot) c.sp = null;
   if (f.ammo < MAX_AMMO && (f.load += dt) >= RELOAD) { f.ammo++; f.load = 0; }
   f.ghost += (f.hp - f.ghost) * Math.min(1, dt * 3);
   if (f.ground) f.coyote = .09;
@@ -431,10 +446,15 @@ function step(f, foe, dt) {
       noise(f.move.sound, .1 + f.power * .05, .3 + f.power * .1);
       if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
       if (f.ground) f.vx += f.face * f.move.step;
-    } else if (c.shoot > 0 && f.ammo > 0 && !f.atk && f.cast < .08) {
+    } else if (c.shoot > 0 && c.sp && f.ground && canSpecial(f)) {
+      f.move = SPECIAL[c.sp]; f.power = 2; f.atk = .001; f.cast = f.comboT = 0; f.touched = false; f.struck = new Set(); f.inv = Math.max(f.inv, f.move.safe);
+      c.shoot = c.melee = 0; c.sp = null; pop(f, f.move.name[f.id], f.id ? '#ffc04a' : '#a6f5cf');
+      noise(f.move.sound, .3, .45); tone('sine', 240, f.move.sp === 'rise' ? 900 : 480, .28, .12);
+      if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
+    } else if (c.shoot > 0 && !(c.sp && f.ground) && f.ammo > 0 && canSpecial(f) && f.cast < .08) {
       const ox = f.x, oy = f.y - (f.crouch ? 52 : 78);
       const a = c.ang ?? Math.atan2(foe.y - tall(foe) * .53 - oy, foe.x - ox);
-      f.ammo--; c.shoot = 0; f.cast = .26; f.castAng = a;
+      f.ammo--; c.shoot = f.atk = f.comboT = 0; f.cast = .26; f.castAng = a;
       if (Math.abs(Math.cos(a)) > .1) f.face = Math.sign(Math.cos(a));
       shots.push({ x: ox + Math.cos(a) * 22, y: oy + Math.sin(a) * 22, vx: Math.cos(a) * SHOT_V, vy: Math.sin(a) * SHOT_V, own: f, r: 11, t: 0, seen: false });
       sfx.throw();
@@ -475,6 +495,11 @@ function step(f, foe, dt) {
   if (f.atk) {
     f.atk += dt;
     const m = f.move;
+    if (m.sp === 'rush') f.vx = f.atk > 5 / 60 && f.atk < m.to && !f.touched ? f.face * 640 : f.vx * Math.max(0, 1 - dt * 14);
+    if (m.sp === 'rise') {
+      if (f.atk > m.from && f.atk - dt <= m.from) { f.vy = -800; f.ground = false; f.coyote = 0; }
+      f.vx = f.atk > m.from && !f.ground ? f.face * 90 : 0;
+    }
     if (f.atk > m.from && f.atk < m.to) swingHits(f, foe);
     if (f.atk > m.end) f.atk = 0;
   }
@@ -519,7 +544,7 @@ function holding(f, foe, dt, live) {
   damage(foe, GRAB.dmg, f.toss, 'throw', foe.x, foe.y - 40);
 }
 function threatened(f, foe) {
-  if (foe.atk && foe.atk < foe.move.to && Math.abs(foe.x - f.x) < 190 && Math.abs(foe.y - f.y) < 130) return true;
+  if (foe.atk && foe.atk < foe.move.to && Math.abs(foe.x - f.x) < (foe.move.sp === 'rush' ? 330 : 190) && Math.abs(foe.y - f.y) < 130) return true;
   if (foe.imp && foe.imp < IMPACT.off && Math.abs(foe.x - f.x) < 300) return true;
   return shots.some(s => s.own === foe && (f.x - s.x) * s.vx > 0 && Math.hypot(s.x - f.x, s.y - f.y + 60) < 230);
 }
@@ -578,16 +603,17 @@ function separate(dt) {
 // ---- 青鬼の思考 ----
 function think(f, foe, dt) {
   const c = f.ctl, ai = f.ai, L = level;
+  const special = k => { c.sp = k; c.shoot = .15; c.ang = null; };
   const dx = foe.x - f.x, dy = foe.y - f.y, dist = Math.abs(dx), dir = Math.sign(dx) || 1;
 
   for (const s of shots) if (s.own === foe && !s.seen && Math.hypot(s.x - f.x, s.y - f.y + 60) < 210 && (f.x - s.x) * s.vx > 0) {
     s.seen = true;
-    if (Math.random() < L.dodge) { if (f.ammo && Math.random() < .3) { c.shoot = .2; c.ang = null; } else c.jump = .2; }
+    if (Math.random() < L.dodge) { if (f.ground && Math.random() < L.sp * .6) special('whirl'); else if (f.ammo && Math.random() < .3) special(null); else c.jump = .2; }
     else if (Math.random() < L.guard) ai.guardT = .4;
   }
   if (foe.atk && foe.struck !== ai.saw) {
     ai.saw = foe.struck;
-    if (dist < 165 && Math.abs(dy) < 95 && !f.atk && Math.random() < L.guard) {
+    if (dist < (foe.move.sp === 'rush' ? 320 : 165) && Math.abs(dy) < 95 && !f.atk && Math.random() < L.guard) {
       ai.guardT = Math.max(.38, foe.move.to + .1);
       const g = foe.move.guard, right = g === 'low' ? true : g === 'high' ? false : Math.random() < .5;
       ai.low = Math.random() < L.read ? right : Math.random() < .5;
@@ -597,7 +623,7 @@ function think(f, foe, dt) {
   c.guard = (ai.guardT -= dt) > 0;
   c.over = false; c.down = c.guard ? ai.low : (ai.duck -= dt) > 0;
   if (!f.touched) ai.chained = false;                         // 当たったら次の技へつなぐ
-  else if (f.atk && !ai.chained) { ai.chained = true; if (f.power < 2 && Math.random() < L.hit * .7) { c.melee = .2; c.power = f.power + 1; } }
+  else if (f.atk && !ai.chained) { ai.chained = true; if (!f.move.sp && !f.move.air && Math.random() < L.sp * .5) special('rush'); else if (f.power < 2 && Math.random() < L.hit * .7) { c.melee = .2; c.power = f.power + 1; } }
   if (f.held && !ai.held && Math.random() < L.tech) c.throw = .2;
   ai.held = f.held;
   // 相手のインパクトを見たら、強さに応じて少し遅れてインパクトを返す
@@ -626,6 +652,7 @@ function think(f, foe, dt) {
   ai.t = L.think * rnd(.7, 1.3);
   const wall = blocker(f.x, f.y - 70, foe.x, foe.y - 70);
   if (f.ground && foe.leap && foe.vy > -300 && dist < 105 && dy < -30 && !wall && Math.random() < L.hit * .75) {   // 飛び込みは対空で落とす
+    if (Math.random() < L.sp) { special('rise'); return; }
     c.melee = .15; c.power = 2; c.kick = false; c.down = true; ai.duck = .16; return;
   }
   if (L.di && dist < 200 && Math.abs(dy) < 60 && !wall && !f.burn && f.drive > 2.5 && Math.random() < L.di * (foe.burn || foe.guard ? .16 : .05)) c.impact = .15;
@@ -639,9 +666,10 @@ function think(f, foe, dt) {
     }
   }
   else if (wall && wall.type === 'crate' && dist < 230 && Math.random() < .5) { c.melee = .15; c.power = 1; }
+  else if (!wall && f.ground && dist > 140 && dist < 270 && Math.abs(dy) < 60 && Math.random() < L.sp * .22) special('rush');
   else if (!wall && dist > 170 && f.ammo > 0 && Math.random() < L.hit * .5) {
     const t = Math.hypot(dx, dy) / SHOT_V * (L.aim < .1 ? .6 : 0);  // 少し先を読む
-    c.ang = Math.atan2(dy + 14, dx + foe.vx * t) + rnd(-L.aim, L.aim); c.shoot = .15;
+    c.ang = Math.atan2(dy + 14, dx + foe.vx * t) + rnd(-L.aim, L.aim); c.sp = null; c.shoot = .15;
   } else if (dy < -100 && dist < 260 && Math.random() < .35) c.jump = .15;
 }
 
@@ -800,6 +828,10 @@ function pollPad() {
         P.ctl.ang = g.mapping === 'standard' && Math.hypot(ax, ay) > .5 ? Math.atan2(ay, ax) : null;
       }
       press(PAD_ACT[k]);
+      if (PAD_ACT[k] === 'shoot') {            // 方向を入れていれば必殺技。右スティックで狙っているときは風弾
+        const fwd = P.face > 0 ? now.R && !now.L : now.L && !now.R, rear = P.face > 0 ? now.L && !now.R : now.R && !now.L;
+        P.ctl.sp = P.ctl.ang !== null ? null : now.D ? 'rise' : fwd ? 'rush' : rear ? 'whirl' : null;
+      }
       if (k in KICK) P.ctl.kick = KICK[k];                      // しゃがみ中は R1=対空アッパー, R2=足払い
       if (k in lightAt) {
         lightAt[k] = performance.now();
@@ -968,7 +1000,7 @@ const LOOK = [
 ];
 function drawFighter(f) {
   const c = LOOK[f.id], g = ctx, oni = f.id === 1, k = oni ? 1.08 : 1;
-  if (f.inv > 0 && f.hp > 0 && Math.sin(clock * 50) > .3) return;
+  if (f.inv > 0 && !f.atk && f.hp > 0 && Math.sin(clock * 50) > .3) return;
   let floor = G; for (const b of blocks) if (b.type !== 'spike' && f.x > b.x && f.x < b.x + b.w && b.y >= f.y - 1) floor = Math.min(floor, b.y);
   g.fillStyle = '#2b123066'; g.beginPath(); g.ellipse(f.x, floor + 3, Math.max(12, 34 - (floor - f.y) * .08), 6, 0, 0, 7); g.fill();
 
@@ -996,6 +1028,7 @@ function drawFighter(f) {
   let ang = -.95 + Math.sin(clock * 4) * .03, hand = [23, sh + 27];
   if (f.atk && art.thrust) { const q = e * back; ang = -.95 + (art.tilt + .95) * q; hand = [23 + q * (art.wide ? 34 : 24), sh + 27 + (-art.thrust - sh - 27) * q]; }
   else if (f.atk) { ang = art.arc[0] + e * (art.arc[1] - art.arc[0]); hand = [Math.cos(ang) * 33 + 4, sh + 8 + Math.sin(ang) * 30]; }
+  if (f.atk && m.sp === 'whirl' && f.atk < m.to) { const t = Math.cos(f.atk * 38); g.scale(Math.abs(t) < .35 ? .35 * (Math.sign(t) || 1) : t, 1); }   // こま回り
   let off = [-13, sh + 30], kicking = 0, punching = 0;
   if (!oni) {                                                // 素手の構えと、突き・蹴り
     hand = [28, sh + 15]; off = [15, sh + 24];
@@ -1074,11 +1107,11 @@ function drawFighter(f) {
       fist(limb(4, sh + 4, ...hand, 22 + punching * 8, .9, 14, c.top, c.skin, true), c, 1 + punching * .25);
     }
     // 攻撃の軌跡
-    if (f.atk > m.from - .02 && f.atk < m.to + .07) {
+    if (f.atk > m.from - .02 && f.atk < m.to + .07 && !(m.sp === 'whirl' && !oni)) {
       const fade = clamp((m.to + .07 - f.atk) / .1, 0, 1);
       g.globalAlpha = fade * (oni ? .85 : .5); g.fillStyle = oni ? '#ffe08a' : '#fff'; g.beginPath();
       if (!oni && m.hit[1] > 30 && m.hit[0] !== 'chop') {
-        const [, tx, ty0] = m.hit, ty = ty0 + (m.hit[0] === 'fist' ? f.duck * 26 : 0), y0 = m.hit[0] === 'kick' ? hip : sh + 10, dx = tx - 6, dy = ty - y0, d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d, w = 9 + f.power * 4, R = (m.reach + 16) / tx;
+        const [, tx, ty0] = m.hit, ty = ty0 + (m.hit[0] === 'fist' ? f.duck * 26 : 0), y0 = m.hit[0] === 'kick' ? hip : sh + 10, dx = tx - 6, dy = ty - y0, d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d, w = 9 + f.power * 4, R = m.sp === 'rise' ? 1.12 : (m.reach + 16) / tx;
         g.moveTo(6 + dx * .35 + nx * w, y0 + dy * .35 + ny * w); g.quadraticCurveTo(6 + dx * R * .8 + nx * w, y0 + dy * R * .8 + ny * w, 6 + dx * R, y0 + dy * R);
         g.quadraticCurveTo(6 + dx * R * .8 - nx * w, y0 + dy * R * .8 - ny * w, 6 + dx * .35 - nx * w, y0 + dy * .35 - ny * w);
       } else if (art.thrust) { const y = -art.thrust, R = m.reach + 22, h = art.wide ? 15 : 9; g.moveTo(30, y - h); g.quadraticCurveTo(R * .75, y - h, R, y + art.tilt * 40); g.quadraticCurveTo(R * .75, y + h * .8, 30, y + h * .8); }
@@ -1099,6 +1132,24 @@ function drawFighter(f) {
   if (f.broken > 0 && f.hp > 0) for (let i = 0; i < 3; i++) { const a = clock * 6 + i * 2.1; star(f.x + Math.cos(a) * 26, f.y - 138 + Math.sin(a) * 7, 9, a, '#ffe08a'); }
   if (f.flash > 0) { const r = 34 + f.flash * 260; star(f.x - f.face * 6, f.y - 70, r, f.flash * 9, '#ffd35c'); star(f.x - f.face * 6, f.y - 70, r * .62, f.flash * 9, '#fff'); }
 }
+// 必殺技の風（ハヤテ）と火の粉（青鬼）。front=体の手前に描く分
+function drawGust(f, front) {
+  const m = f.move; if (!f.atk || !m.sp || f.hp <= 0) return;
+  const g = ctx, q = clamp(f.atk / m.from, 0, 1) * clamp((m.to + .14 - f.atk) / .14, 0, 1); if (q <= 0) return;
+  const cols = f.id ? ['#ff7a3c', '#ffd35c', '#fff0c0'] : ['#2fc48c', '#a6f5cf', '#ffffff'];
+  g.save(); g.translate(f.x, f.y); g.scale(f.face, 1); g.lineCap = 'round'; g.globalAlpha = q * .85;
+  if (m.sp === 'rush' && !front) for (let i = 0; i < 6; i++) {           // 後ろへ流れる筋
+    const y = -18 - i * 17, L = 60 + (i * 37 + clock * 400) % 70;
+    g.strokeStyle = cols[i % 3]; g.lineWidth = 9 - i % 3 * 2; g.beginPath(); g.moveTo(-14, y); g.quadraticCurveTo(-14 - L * .5, y + Math.sin(clock * 30 + i) * 6, -14 - L, y - 4); g.stroke();
+  }
+  if (m.sp !== 'rush') for (let i = 0; i < 5; i++) {                     // 体を取り巻く輪
+    const rise = m.sp === 'rise', y = rise ? 24 - i * 34 : -14 - i * 25, w = rise ? 58 - i * 6 : (46 + i * 13) * (.6 + q * .4), a = clock * (rise ? 24 : 30) + i * 1.3;
+    g.strokeStyle = cols[i % 3]; g.lineWidth = 9 - i;
+    g.setLineDash([w * .9, w * .7]); g.lineDashOffset = -a * w * .5;
+    g.beginPath(); g.ellipse(0, y, w, w * .24, 0, front ? .1 : Math.PI + .1, front ? Math.PI - .1 : Math.PI * 2 - .1); g.stroke(); g.setLineDash([]);
+  }
+  g.restore();
+}
 function star(x, y, r, rot, col) {
   ctx.fillStyle = col; ctx.beginPath();
   for (let i = 0; i < 8; i++) { const a = rot + i * Math.PI / 4, q = i % 2 ? r * .36 : r; ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
@@ -1113,7 +1164,7 @@ function draw(dt) {
     ctx.translate(rnd(-shake, shake) * .6, rnd(-shake, shake) * .6);
   for (const b of blocks) if (b.type !== 'spike') drawBlock(b);
   const front = P.atk || P.stun <= 0 && !E.atk ? P : E;
-  drawFighter(front === P ? E : P); drawFighter(front);
+  for (const f of [front === P ? E : P, front]) { drawGust(f, false); drawFighter(f); drawGust(f, true); }
   for (const b of blocks) if (b.type === 'spike') drawBlock(b);
   for (const s of shots) {
     const a = Math.atan2(s.vy, s.vx), mine = s.own === P, [out, mid] = mine ? ['#1fae7a', '#a6f5cf'] : ['#ff5a2e', '#ffc04a'], w = Math.sin(s.t * 40) * 2;
