@@ -125,6 +125,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
     <dt><kbd>ガード中 →＋L1</kbd></dt><dd>巻き返し（気力2）</dd>
     <dt><kbd>技が当たって→→</kbd></dt><dd>疾走でつなぐ（気力3）</dd>
     <dt><kbd>コマンド＋P2つ / K2つ</kbd></dt><dd>必殺技を強化（気力2）</dd>
+    <dt><kbd>中P→弱K→強K</kbd></dt><dd>連携。強P→強K もつながる</dd>
   </dl>
   <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
   <fieldset><legend>青鬼の強さ</legend>
@@ -175,9 +176,14 @@ const STAND = [                                              // 立ち 弱・中
 ].map(move);
 const STAND_K = [                                            // 立ち 弱・中・強キック
   { from: 5,  to: 8,  end: 17, dmg: 4,  reach: 88,  stun: 15, lock: 10, push: 180, step: 70,  drive: .25, sound: 3000, art: T(40), hit: ['kick', 60, -36] },
-  { from: 8,  to: 12, end: 28, dmg: 8,  reach: 110, stun: 22, lock: 16, push: 240, step: 170, drive: .5,  art: A(-2.3, .8, 100), hit: ['kick', 72, -62] },
+  { from: 8,  to: 12, end: 28, dmg: 8,  reach: 110, stun: 22, lock: 16, push: 240, step: 170, drive: .5,  nc: true, art: A(-2.3, .8, 100), hit: ['kick', 72, -62] },
   { from: 12, to: 16, end: 37, dmg: 11, reach: 130, stun: 28, lock: 21, push: 330, step: 230, drive: .75, sound: 1200, nc: true, art: A(-2.7, 1.2, 122), hit: ['kick', 78, -92] },
 ].map(move);
+// 連携：決まった順に押すとつながる専用の技。中P→弱K→強K と 強P→強K
+const chainKick = (i, m) => ({ ...STAND_K[i], nc: true, step: 160, power: i, ...m });
+STAND[1].next = chainKick(0, { from: 6 / 60, stun: 24 / 60, next: chainKick(2, { down: true, lift: 360 }) });
+STAND[2].next = chainKick(2, { from: 11 / 60, stun: 30 / 60 });
+const CANCEL = { special: 5 / 60, next: 10 / 60, super: 7 / 60 };   // 当たる時間が終わってから、キャンセルを受け付ける長さ
 const LOW = { guard: 'low', top: 56, bottom: -4 };
 const CROUCH = [                                             // しゃがみパンチ。強は対空
   { from: 4,  to: 7,  end: 14, dmg: 4,  reach: 80,  top: 84, stun: 14, lock: 9,  push: 160, step: 40, drive: .25, sound: 3200, duck: true, art: T(46, .05), hit: ['fist', 58, -76] },
@@ -185,7 +191,7 @@ const CROUCH = [                                             // しゃがみパ�
   { from: 8,  to: 14, end: 40, dmg: 10, reach: 88, top: 205, bottom: 40, stun: 27, lock: 20, push: 200, step: 40, drive: .75, sound: 1500, art: A(1.2, -1.9, 118), hit: ['fist', 22, -150] },
 ].map(move);
 const CROUCH_K = [                                           // しゃがみキック。全部下段、強は足払い
-  { ...LOW, from: 5,  to: 8,  end: 16, dmg: 3, reach: 84,  stun: 14, lock: 9,  push: 160, step: 40, drive: .25, sound: 3200, duck: true, art: T(30, .12), hit: ['kick', 56, -12] },
+  { ...LOW, from: 5,  to: 8,  end: 16, dmg: 3, reach: 84,  stun: 14, lock: 9,  push: 160, step: 40, drive: .25, sound: 3200, duck: true, nc: true, art: T(30, .12), hit: ['kick', 56, -12] },
   { ...LOW, from: 8,  to: 11, end: 28, dmg: 6, reach: 112, stun: 21, lock: 15, push: 220, step: 60, drive: .5,  duck: true, art: T(18, .06), hit: ['kick', 72, -12] },
   { ...LOW, from: 10, to: 13, end: 38, dmg: 9, reach: 130, stun: 30, lock: 18, push: 180, step: 60, drive: .75, sound: 1300, duck: true, nc: true, down: true, art: T(12, .02, true), hit: ['kick', 84, -8] },
 ].map(move);
@@ -458,27 +464,39 @@ function damage(f, dmg, dir, kind, x, y, { raw = false, down = false, lift = 300
 }
 
 // 当たるかガードさせた技は、弱→弱、弱→中→強の順にキャンセルしてつなげられる
+const inTime = (f, k) => f.touched && f.atk <= f.move.to + CANCEL[k];   // 当たるかガードされた直後だけ。空振りはキャンセルできない
+const nextReady = (f, power, kick) => !!f.atk && !!f.move.next && !isLow(f.ctl) && inTime(f, 'next') && (power === null || (kick && power === f.move.next.power));
+const isLow = c => c.low ?? c.down;
 function pickMove(f, chained) {
   const c = f.ctl;
   if (!f.ground) return (c.kick ? AIR_K : AIR)[f.power];
-  if (c.down) return (c.kick ? CROUCH_K : CROUCH)[f.power];
+  if (isLow(c)) return (c.kick ? CROUCH_K : CROUCH)[f.power];
   return f.power === 1 && !c.kick && c.over && !chained ? OVERHEAD : (c.kick ? STAND_K : STAND)[f.power];
 }
-// 通常技どうしのキャンセルは、弱→弱の連打と、連携の 立ち中パンチ→強パンチ だけ。あとは硬直差でつなぐ
+// 通常技から通常技へのキャンセルは、弱の連打と連携だけ。あとは硬直差でつなぐ
 function canSwing(f, power) {
-  if (!f.atk) return true;
-  if (!f.touched || f.move.air || f.move.sp) return false;
-  return f.power === 0 ? !power : f.move === STAND[1] && power !== 0 && power !== 1 && !f.ctl.kick;
+  if (!f.atk || nextReady(f, power, f.ctl.kick)) return true;
+  return f.touched && !f.move.air && !f.move.sp && !f.move.next && !f.move.power && f.power === 0 && !power;
 }
-// 地上の通常技が当たるかガードされたら、必殺技と疾走でキャンセルできる
-function canSpecial(f) { return !f.atk || (f.touched && !f.move.air && !f.move.sp && !f.move.nc); }
+// 地上の通常技 → 必殺技・疾走
+function canSpecial(f) { return !f.atk || (inTime(f, 'special') && !f.move.air && !f.move.sp && !f.move.nc); }
+// 超必殺技：通常技からは全部、強化必殺技からは2と3、必殺技からは3だけ
+function canSuper(f, k) {
+  const m = f.move;
+  if (!f.atk || !m.sp) return f.ground && canSpecial(f);
+  if (m.su || m === REVERSAL || !inTime(f, 'super') || !(f.ground || G - f.y < 90)) return false;
+  return k === 'final' || (k === 'storm' && m.od);
+}
 const shotOut = f => shots.some(s => s.own === f && !s.big);   // 弾は画面に1つまで
 function begin(f, foe, m, power) {
-  f.move = m; f.power = power; f.atk = .001; f.comboT = f.tick = f.sprint = f.boost = 0; f.touched = false; f.struck = new Set();
+  f.move = m; f.power = power; f.atk = .001; f.chase = false; f.comboT = f.tick = f.sprint = f.boost = 0; f.touched = false; f.struck = new Set();
   f.inv = Math.max(f.inv, m.safe || 0);
   if (Math.abs(foe.x - f.x) > 6) f.face = Math.sign(foe.x - f.x);
 }
+// キャンセルした瞬間の光
+function flare(f) { burst(f.x + f.face * 14, f.y - 70, 10, '#fff', 420, 6); burst(f.x + f.face * 14, f.y - 70, 8, GALE[f.id][1], 300, 8); tone('triangle', 900, 1500, .1, .07); }
 function sprint(f, cost) {
+  if (f.atk) flare(f);
   spend(f, cost); f.atk = f.parry = f.recover = f.dash = 0; f.sprint = SPRINT.time; f.ctl.dashT = 0; f.ctl.noParry = true;
   noise(1500, .3, .4); tone('sine', 300, 900, .2, .1); burst(f.x, f.y - 10, 8, f.id ? '#ffc04a' : '#a6f5cf', 300, 6);
 }
@@ -528,8 +546,7 @@ function step(f, foe, dt) {
   if (f.sprint) { f.sprint = live && f.ground ? Math.max(0, f.sprint - dt) : 0; f.vx = f.face * SPRINT.v; }
   if (f.down) f.vx = f.roll && f.down > .2 ? -f.face * DOWN.roll : 0;
   // 超必殺技。通常技からも、当たった必殺技からも（ゲージ3のみ）つながる
-  if (free && c.super > 0 && f.ground && f.sa >= SUPER[c.su].cost
-      && (canSpecial(f) || (c.su === 'final' && f.move.sp && !f.move.su && f.touched))) { startSuper(f, foe, c.su); return; }
+  if (free && c.super > 0 && f.sa >= SUPER[c.su].cost && canSuper(f, c.su) && !(f.atk && foe.down)) { startSuper(f, foe, c.su); return; }
   if (free) {
     if (c.jump > 0 && f.coyote > 0 && !f.leap && !f.atk) { f.pre = .001; f.preDir = 0; c.jump = f.coyote = 0; }
     if (f.ground && !f.pre && !f.atk && !f.burn) {
@@ -548,12 +565,14 @@ function step(f, foe, dt) {
     if (f.grab || f.imp || f.parry || f.pre) { /* この間はほかの攻撃を出せない */ }
     else if (c.shoot > 0 && c.sp && f.ground && canSpecial(f) && !(c.sp === 'shot' && shotOut(f))) {
       const od = c.od > 0 && !f.burn && f.drive >= OD_COST, m = SPECIAL[c.sp][od ? 3 : c.str];
+      if (f.atk) flare(f);
       begin(f, foe, m, 2); f.vx += f.face * m.step; c.shoot = c.melee = c.od = 0; c.sp = null; if (od) spend(f, OD_COST);
       if (m.sp !== 'shot' || od) pop(f, m.name[f.id], od ? '#fff06a' : f.id ? '#ffc04a' : '#a6f5cf');
       noise(m.sound, .3, .45); tone('sine', 240, m.sp === 'rise' ? 900 : 480, .28, .12);
     } else if (c.melee > 0 && canSwing(f, c.power)) {
       const chained = f.atk > 0, boost = f.sprint > 0 ? SPRINT.bonus : 0, next = c.power ?? (f.comboT > 0 ? Math.min(2, f.power + 1) : 0);
-      f.power = next; begin(f, foe, pickMove(f, chained), next); f.boost = boost;   // 疾走から出した技は有利が4F増える
+      const link = chained && nextReady(f, c.power, c.kick) ? f.move.next : null; f.power = link ? link.power : next;
+      begin(f, foe, link ?? pickMove(f, chained), f.power); f.boost = boost;   // 疾走から出した技は有利が4F増える
       f.comboT = next < 2 ? f.move.end + .15 : 0; c.melee = 0;
       noise(f.move.sound, .1 + next * .05, .3 + next * .1);
       if (f.ground) f.vx += f.face * f.move.step;
@@ -600,7 +619,8 @@ function step(f, foe, dt) {
     f.atk += dt;
     const m = f.move;
     if (m.sp === 'rush') f.vx = f.atk > 5 / 60 && f.atk < m.to && !f.touched ? f.face * m.v : f.vx * Math.max(0, 1 - dt * 14);
-    if (m.sp === 'final') f.vx = f.atk > 5 / 60 && f.atk < m.to && !f.touched ? f.face * 900 : 0;
+    if (m.sp === 'final') f.vx = f.atk > 5 / 60 && f.atk < m.to && !f.touched ? f.face * (f.chase ? (f.face * (foe.x - f.x) < 60 ? 0 : Math.max(900, (Math.abs(foe.x - f.x) - 50) / .14)) : 900) : 0;
+    if (m.sp === 'final' && f.chase && !f.touched && f.atk < m.to && foe.fall) { foe.vx = foe.vy = 0; foe.y = Math.min(G - 6, foe.y + Math.max(0, G - 70 - foe.y) * Math.min(1, dt * 30)); }
     if (m.sp === 'wind' && f.atk > m.from && f.atk - dt <= m.from) {
       shots.push({ x: f.x + f.face * 46, y: f.y - 66, vx: f.face * 780, vy: 0, own: f, r: 34, t: 0, seen: false, big: true, dmg: m.dmg * f.scale });
       sfx.crash(); shake = 8;
@@ -643,7 +663,11 @@ function step(f, foe, dt) {
 }
 // 超必殺技の発動：画面が暗くなって一瞬止まる
 function startSuper(f, foe, k) {
-  begin(f, foe, SUPER[k], 2); f.sa -= SUPER[k].cost;
+  if (f.atk) flare(f);
+  if (!f.ground) { f.y = G; f.vy = 0; f.ground = true; }     // 天つ風の出がかりからは地上に戻って出す
+  const chase = k === 'final' && f.atk > 0 && f.move.sp && foe.fall && !foe.ground;   // 当てた必殺技からの3は、浮いた相手を逃さず追いかける
+  if (chase) { f.face = Math.sign(foe.x - f.x) || f.face; foe.vx = foe.vy = 0; foe.y = Math.min(foe.y, G - 20); }
+  begin(f, foe, SUPER[k], 2); f.chase = chase; f.sa -= SUPER[k].cost;
   f.scale = foe.stun > 0 ? Math.max(SA.min[SUPER[k].cost], scaling(foe.scaleN + 1)) : 1; f.vx = 0;
   const c = f.ctl; c.super = c.shoot = c.melee = c.throw = 0; c.sp = null;
   veil = f; stop = SA.freeze; sfx.drum(); tone('sawtooth', 110, 880, .55, .1); noise(1500, .5, .5);
@@ -745,6 +769,7 @@ function moveShots(dt) {
     const foe = s.own === P ? E : P;
     if (Math.abs(s.x - foe.x) < HW + s.r && s.y > foe.y - tall(foe) - 6 && s.y < foe.y + s.r && hittable(foe, s.big ? 2 : 1) && !foe.held && !foe.hold && !foe.cine) {
       if (s.big) { damage(foe, s.dmg, Math.sign(s.vx), 'big', s.x, s.y); burst(s.x, s.y, 20, s.own === P ? '#4fd6a0' : '#ff7a3c', 560, 9); return false; }
+      if (s.own.atk && s.own.move.sp === 'shot') s.own.touched = true;
       damage(foe, s.dmg, Math.sign(s.vx) || 1, 'shot', s.x, s.y, { down: s.od, lift: 380 }); return false;
     }
     for (const b of blocks) if (solid(b) && s.x + 6 > b.x && s.x - 6 < b.x + b.w && s.y + 6 > b.y && s.y - 6 < b.y + b.h) {
@@ -794,9 +819,10 @@ function think(f, foe, dt) {
   if (!f.touched) ai.chained = false;                         // 当たったら次の技へつなぐ
   else if (f.atk && !ai.chained) { ai.chained = true;
     if (foe.stun > 0 && !f.move.su && f.sa >= 3 && Math.random() < L.sa) sup('final');
+    else if (foe.stun > 0 && f.move.od && f.sa >= 2 && Math.random() < L.sa * .6) sup('storm');
     else if (foe.stun > 0 && !f.move.sp && f.sa >= 1 && Math.random() < L.sa * .2) sup('wind');
     else if (!f.move.sp && !f.move.air && Math.random() < L.sp * .5) special('rush'); else if (f.drive > 4.5 && !f.move.nc && foe.stun > 0 && Math.random() < L.sp * .2) { dash(f.face); ai.t = .16; }
-    else if (f.move === STAND[1] && Math.random() < L.hit) { c.melee = .2; c.power = 2; c.kick = false; }
+    else if (f.move.next && Math.random() < L.hit) { c.melee = .2; c.power = f.move.next.power; c.kick = true; c.down = false; }
     else if (f.power === 0 && Math.random() < L.hit * .6) { c.melee = .2; c.power = 0; }
   }
   if (f.lock > 0 && foe.atk && f.drive > 3 && Math.random() < L.di * dt * 1.2) { c.rev = true; c.impact = .1; }   // 固められたら巻き返す
@@ -1014,7 +1040,7 @@ function readCommand(t) {
 }
 function attack(power, kick, t) {
   const c = P.ctl;
-  let m = P.ground || (P.vy > 0 && G - P.y < 70) ? readCommand(t) : null;
+  let m = P.ground || (P.vy > 0 && G - P.y < 70) || (P.atk && P.move.sp === 'rise' && P.touched) ? readCommand(t) : null;
   if (m === 'qcb2' && kick) m = 'qcb';
   if (m === 'qcf2' || m === 'qcb2') {
     const su = m === 'qcb2' ? 'storm' : kick ? 'final' : 'wind';
@@ -1029,7 +1055,7 @@ function attack(power, kick, t) {
     else { press('shoot'); c.sp = sp; c.str = power; c.melee = 0; lastCmd = { t, kick, sp }; }
     return;
   }
-  c.melee = .16; c.power = power; c.kick = kick;
+  c.melee = .16; c.power = power; c.kick = kick; c.low = stick.down;   // 立ちかしゃがみかは押した瞬間で決める
 }
 $('cmdHelp').innerHTML = $('padHelp').innerHTML;           // 一時停止中も技表を見られる
 function padHelp(on) { $('padHelp').hidden = $('cmdHelp').hidden = !on; $('mouseHelp').hidden = on; }
