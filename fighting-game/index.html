@@ -77,6 +77,7 @@ fieldset label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2
 @media(prefers-reduced-motion:reduce){#call.pop span{animation:none}}
 .cmd:not([hidden]){display:block}.cmd>div{display:flex;align-items:center;gap:8px;break-inside:avoid;margin:0 0 5px}.cmd dt{flex:none}@media(min-width:900px){.cmd dd{white-space:nowrap}}
 fieldset label small{font-weight:400;font-size:12px;line-height:1.2}fieldset.duo{grid-template-columns:1fr 1fr}fieldset.duo label{padding:5px 4px;align-content:center}.opts{display:grid}@media(min-width:900px){.opts{grid-template-columns:1fr 1fr 1fr;gap:18px}.opts fieldset label{min-height:52px}}fieldset.pick label:has(:checked){outline:3px solid var(--red);outline-offset:2px}
+@media(max-width:899px){#title>div{display:flex;flex-direction:column}#title .cmd{order:9;margin:18px 0 0}}
 @media(min-width:900px) and (max-height:590px){.panel{padding-top:8px;padding-bottom:8px}.panel>div{padding:12px 24px}h1,h2{font-size:28px;margin:0 0 2px}.panel p{margin-bottom:8px}.panel fieldset{margin-bottom:10px}.opts fieldset label{min-height:44px}.go{min-height:46px}}
 </style>
 </head>
@@ -101,15 +102,7 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}fieldset.duo
 <div class="panel" id="title"><div>
   <h1>夕焼け決闘</h1>
   <p>2本先取で勝ち。コントローラーは上下で項目、左右で選ぶ。</p>
-  <dl id="mouseHelp">
-    <dt><kbd>A</kbd><kbd>D</kbd></dt><dd>左右に移動</dd>
-    <dt><kbd>ホイール上</kbd></dt><dd>ジャンプ（サイドボタンも可）</dd>
-    <dt><kbd>左クリック</kbd></dt><dd>攻撃。続けて押すと弱→中→強</dd>
-    <dt><kbd>右クリック</kbd></dt><dd>風弾</dd>
-    <dt><kbd>ホイールクリック</kbd></dt><dd>投げ。近くならガードごと崩す</dd>
-    <dt><kbd>後ろ</kbd></dt><dd>相手と反対に入れるとガード</dd>
-  </dl>
-  <dl id="padHelp" class="cmd" hidden>
+  <dl id="padHelp" class="cmd">
     <div><dt><kbd>左</kbd><kbd>上</kbd><kbd>R1</kbd></dt><dd>弱・中・強パンチ</dd></div>
     <div><dt><kbd>下</kbd><kbd>右</kbd><kbd>R2</kbd></dt><dd>弱・中・強キック</dd></div>
     <div><dt><kbd>弱P＋弱K</kbd></dt><dd>投げ、投げ抜け</dd></div>
@@ -135,7 +128,7 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}fieldset.duo
     <div><dt><kbd>↓↙←↓↙←＋P</kbd></dt><dd>天翔大旋風（2）長押しでため</dd></div>
     <div><dt><kbd>↓↘→↓↘→＋K</kbd></dt><dd>疾風怒濤（3）</dd></div>
   </dl>
-  <p id="padNote">コントローラーは、ボタンを押すとつながる。</p>
+  <p id="padNote">コントローラーをつないで、どれかボタンを押すと始められる。</p>
   <div class="opts"><fieldset class="duo"><legend>使うキャラ</legend>
     <label><input type="radio" name="who" value="0" id="who0" checked>ハヤテ<small>風と素手の万能型</small></label><label><input type="radio" name="who" value="2" id="who2">カゲロウ<small>伸びる手足と蒼い炎</small></label></fieldset>
   <fieldset class="duo"><legend>対戦相手</legend>
@@ -151,7 +144,7 @@ fieldset label small{font-weight:400;font-size:12px;line-height:1.2}fieldset.duo
 <div class="panel" id="pause" hidden><div>
   <h2>一時停止</h2>
   <p>右向きのときの操作。左向きでは左右が逆になる。</p>
-  <dl id="cmdHelp" class="cmd" hidden></dl>
+  <dl id="cmdHelp" class="cmd"></dl>
   <div class="row"><button class="go" id="resume">再開する</button><button id="quit">タイトルへ戻る</button></div>
 </div></div>
 
@@ -1389,7 +1382,6 @@ function chooseFoe(ch) {
 }
 for (const e of document.querySelectorAll('[name=foe]')) e.onchange = () => chooseFoe(+e.value);
 $('cmdHelp').innerHTML = HELP0;
-function padHelp(on) { $('padHelp').hidden = $('cmdHelp').hidden = !on; $('mouseHelp').hidden = on; }
 function rumble(heavy) {
   if (!pads.on) return;
   try { navigator.getGamepads()[pads.index]?.vibrationActuator?.playEffect('dual-rumble', { duration: heavy ? 180 : 80, strongMagnitude: heavy ? .8 : .35, weakMagnitude: .4 })?.catch(() => {}); } catch {}
@@ -1401,14 +1393,14 @@ function pollPad() {
   const down = g => g.buttons.map(b => b.pressed || b.value > .4);
   const g = list.find(p => down(p).some(Boolean)) ?? list.find(p => p.index === pads.index) ?? list[0];
   if (!g) {
-    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.parry = stick.up = stick.down = midParry = false; padHelp(false); $('padNote').hidden = false; setPause(true); }
+    if (pads.on) { pads.on = false; pads.index = -1; stick.l = stick.r = stick.parry = stick.up = stick.down = midParry = false; $('padNote').hidden = false; setPause(true); }
     return;
   }
   const now = down(g), x = g.axes[0] || 0;
   now.L = x < -.35 || !!now[14]; now.R = x > .35 || !!now[15];
   now.U = (g.axes[1] || 0) < -.5 || !!now[12]; now.D = (g.axes[1] || 0) > .5 || !!now[13];
   // つながった瞬間に押されていたボタンは操作に数えない
-  if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; padHelp(true); $('padNote').hidden = true; }
+  if (!pads.on || pads.index !== g.index) { pads.on = true; pads.index = g.index; pads.prev = now; $('padNote').hidden = true; }
   const hit = k => now[k] && !pads.prev[k];
   stick.l = now.L; stick.r = now.R; midParry &&= now[1] && now[3]; stick.parry = !!now[6] || midParry; stick.up = now.U; stick.down = now.D; stick.punch = !!(now[2] || now[3] || now[5]); stick.kick = !!(now[0] || now[1] || now[7]);
   if (playing() && hit(9)) setPause(!paused);
